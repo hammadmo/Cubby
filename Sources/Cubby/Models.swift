@@ -1,5 +1,8 @@
 import AppKit
 import CubbyKit
+import os
+
+let log = Logger(subsystem: "com.idrmido.cubby", category: "model")
 
 /// App-wide state: the rules, the apps with icons, and what the menu bar holds.
 /// The chevron, Settings, the self-test, and snapshots all go through it.
@@ -72,6 +75,7 @@ final class AppModel {
     func apply() async -> HiderStatus {
         let bundles = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
         status = await hider.apply(bundles)
+        log.notice("apply \(self.state.mode.rawValue, privacy: .public): \(bundles?.count ?? -1) allowed -> \(String(describing: self.status), privacy: .public)")
         onChange?()
         return status
     }
@@ -81,8 +85,10 @@ final class AppModel {
     /// Re-reads which apps have icons, gives new apps a section, and re-applies.
     func refresh() async {
         hasAccess = MenuBarScanner.hasAccess || Store.isOverridden
-        guard hasAccess else { onChange?(); return }
+        guard hasAccess else { log.notice("refresh: no Accessibility"); onChange?(); return }
+        let started = Date.now
         let icons = await scan()
+        log.notice("refresh: \(icons.count) icons in \(Date.now.timeIntervalSince(started), format: .fixed(precision: 2)) s")
         var found = Inventory.apps(from: icons, rules: state.rules, me: me)
         for rule in Inventory.newRules(for: found, existing: state.rules, newAppsGoTo: state.newAppsGoTo) {
             state.rules[rule.bundleID] = rule
@@ -137,7 +143,7 @@ final class AppModel {
     }
 
     private func save() {
-        do { try state.save(to: storeURL) } catch { NSLog("Cubby: unable to save \(storeURL.path): \(error)") }
+        do { try state.save(to: storeURL) } catch { log.error("unable to save \(self.storeURL.path): \(error)") }
     }
 }
 

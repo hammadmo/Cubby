@@ -4,4 +4,4 @@ set -u
 rm -rf ~/Library/Saved\ Application\ State/com.idrmido.cubby.savedState
 store=/tmp/Cubby-self.json
 rm -f $store
-APP_STORE=$store ~/Applications/Cubby.app/Contents/MacOS/Cubby --selftest
+APP_STORE=$store /Applications/Cubby.app/Contents/MacOS/Cubby --selftest

@@ -19,16 +19,20 @@ enum MenuBarScanner {
         var pid: pid_t
         var bundleID: String?
         var name: String
+        var path: String?
     }
 
     static func scan() async -> [MenuBarIcon] {
         let apps = NSWorkspace.shared.runningApplications.map {
-            RunningApp(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier, name: $0.localizedName ?? $0.bundleIdentifier ?? "Unknown App")
+            RunningApp(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier,
+                       name: $0.localizedName ?? $0.bundleIdentifier ?? "Unknown App", path: $0.bundleURL?.path)
         }
         return await Task.detached(priority: .userInitiated) { icons(of: apps) }.value
     }
 
     nonisolated private static func icons(of apps: [RunningApp]) -> [MenuBarIcon] {
+        // The default for every element, including children: one hung app costs at most 0.25 s per call.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
         var result: [MenuBarIcon] = []
         for app in apps {
             let element = AXUIElementCreateApplication(app.pid)
@@ -40,7 +44,7 @@ enum MenuBarScanner {
             guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success,
                   let list = children as? [AXUIElement] else { continue }
             for _ in list {
-                result.append(MenuBarIcon(bundleID: app.bundleID, appName: app.name, pid: app.pid))
+                result.append(MenuBarIcon(bundleID: app.bundleID, appName: app.name, pid: app.pid, appPath: app.path))
             }
         }
         return result

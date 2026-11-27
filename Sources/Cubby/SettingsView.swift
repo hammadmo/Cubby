@@ -133,6 +133,7 @@ struct AppRow: View {
     private var detail: String? {
         if app.bundleID == nil { return "Can't be shown while hiding" }
         if !app.isRunning { return "Not running" }
+        if !app.canStayShown { return "Hides with Hidden apps: not in /Applications" }
         return app.iconCount > 1 ? "\(app.iconCount) icons" : nil
     }
 }

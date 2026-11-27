@@ -63,6 +63,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening Cubby again (Finder, Spotlight, Dock) opens Settings: the
+    /// chevron can be out of sight, behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settings?.show()
+        return false
+    }
+
     /// Settings… in the main menu (⌘, while a Cubby window is in front).
     @objc func showSettings(_ sender: Any?) { settings?.show() }
 

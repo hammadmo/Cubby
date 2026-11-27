@@ -87,11 +87,11 @@ public enum AllowList {
     }
 }
 
-/// macOS only applies the allow-list to apps in an Applications folder.
+/// macOS 27 only applies the allow-list to apps in /Applications. An app
+/// anywhere else, ~/Applications included, is hidden even when it is allowed
+/// (seen with Battery Helper in ~/Applications on 27.2.1).
 public enum ApplicationsFolder {
-    public static func contains(_ path: String, home: String) -> Bool {
-        let standard = (path as NSString).standardizingPath
-        let homeApps = (home as NSString).standardizingPath + "/Applications/"
-        return standard.hasPrefix("/Applications/") || standard.hasPrefix(homeApps)
+    public static func contains(_ path: String) -> Bool {
+        (path as NSString).standardizingPath.hasPrefix("/Applications/")
     }
 }

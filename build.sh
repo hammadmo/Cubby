@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds Cubby and installs it to ~/Applications/Cubby.app.
+# Builds Cubby and installs it to /Applications/Cubby.app. macOS 27 only
+# honors Cubby's allow-list for apps in /Applications (not ~/Applications).
 # Build products live in ~/Library/Developer/Cubby, outside the repo
 # (and outside Dropbox or iCloud, which would try to sync them).
 #
@@ -32,8 +33,7 @@ if [[ -n "$stale" ]]; then
   exit 1
 fi
 
-app="$HOME/Applications/$name.app"
-mkdir -p "$HOME/Applications"
+app="/Applications/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"

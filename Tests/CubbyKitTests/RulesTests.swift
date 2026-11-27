@@ -31,13 +31,14 @@ private let running: Set<String> = ["a.shown", "b.hidden", "c.always", "d.unknow
 
 @Test("Applications folder", arguments: [
     ("/Applications/Cubby.app", true),
-    ("/Users/me/Applications/Cubby.app", true),
+    ("/Applications/Utilities/Cubby.app", true),
+    ("/Users/me/Applications/Cubby.app", false),
     ("/Users/me/Downloads/Cubby.app", false),
     ("/Users/me/Projects/Cubby/.build/Cubby.app", false),
     ("/Applications/../Users/me/Downloads/Cubby.app", false),
 ])
 func applicationsFolder(_ path: String, expected: Bool) {
-    #expect(ApplicationsFolder.contains(path, home: "/Users/me") == expected)
+    #expect(ApplicationsFolder.contains(path) == expected)
 }
 
 @Test func stateRoundTripsAndNeverSavesShowAll() throws {
@@ -64,14 +65,18 @@ func applicationsFolder(_ path: String, expected: Bool) {
         MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
         MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
         MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
-        MenuBarIcon(bundleID: "io.tailscale", appName: "Tailscale", pid: 11),
+        MenuBarIcon(bundleID: "io.tailscale", appName: "Tailscale", pid: 11, appPath: "/Applications/Tailscale.app"),
+        MenuBarIcon(bundleID: "com.example.battery", appName: "Battery Helper", pid: 15, appPath: "/Users/me/Applications/Battery Helper.app"),
         MenuBarIcon(bundleID: "com.apple.controlcenter", appName: "Control Center", pid: 12),
         MenuBarIcon(bundleID: me, appName: "Cubby", pid: 13),
         MenuBarIcon(bundleID: nil, appName: "Mystery", pid: 14),
     ]
     let remembered = ["gone.app": AppRule(bundleID: "gone.app", name: "Gone", section: .hidden)]
     let apps = Inventory.apps(from: icons, rules: remembered, me: me)
-    #expect(apps.map(\.name) == ["Gone", "Stats Meter", "Mystery", "Tailscale"])
+    #expect(apps.map(\.name) == ["Gone", "Battery Helper", "Stats Meter", "Mystery", "Tailscale"])
+    #expect(apps.first { $0.name == "Battery Helper" }?.canStayShown == false)
+    #expect(apps.first { $0.name == "Tailscale" }?.canStayShown == true)
+    #expect(apps.first { $0.name == "Mystery" }?.canStayShown == false)
     #expect(apps.first { $0.name == "Stats Meter" }?.iconCount == 3)
     #expect(apps.first { $0.name == "Gone" }?.isRunning == false)
     #expect(apps.first { $0.name == "Mystery" }?.id == "pid:14")

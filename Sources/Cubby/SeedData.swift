@@ -15,7 +15,7 @@ enum SeedData {
         MenuBarIcon(bundleID: "com.example.stats", appName: "Stats", pid: 103),
         MenuBarIcon(bundleID: "com.example.clipboard", appName: "Clipboard History", pid: 104),
         MenuBarIcon(bundleID: "com.example.drive", appName: "Cloud Drive", pid: 105),
-        MenuBarIcon(bundleID: "com.example.battery", appName: "Battery Limiter", pid: 106),
+        MenuBarIcon(bundleID: "com.example.battery", appName: "Battery Limiter", pid: 106, appPath: "/Users/me/Applications/Battery Limiter.app"),
         MenuBarIcon(bundleID: "com.example.longname", appName: "A Menu Bar App With a Very Long Name That Truncates", pid: 107),
         MenuBarIcon(bundleID: nil, appName: "Mystery Helper", pid: 108),
     ]

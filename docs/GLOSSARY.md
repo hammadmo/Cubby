@@ -19,7 +19,8 @@ One name per idea, used on every button, menu, title, tooltip, and error.
 | Hide again after | The delay before Hidden apps leave the menu bar by themselves | auto-collapse, rehide |
 | New apps go to | The section an app gets the first time Cubby sees it | default section |
 | Not running | A remembered app that has quit; its section is kept | inactive, offline |
-| Can't be hidden | An app macOS can't name by bundle id, so it always stays visible | unsupported, unknown |
+| Can't be shown while hiding | An app macOS can't name by bundle id; it hides whenever Cubby hides | unsupported, unknown |
+| Hides with Hidden apps | A Shown app outside /Applications; macOS hides it whenever Cubby hides | broken, ignored |
 | Show When It Changes | Show a Hidden app for a few seconds when its icon text changes | show on update, alerts, triggers |
 | Icon spacing | The gap between icons: Default, Compact, Tight | padding, density |
 | Relaunch Apps | Quit and reopen apps so a new icon spacing applies | restart |

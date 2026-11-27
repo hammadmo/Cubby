@@ -37,9 +37,9 @@ enum SelfTest {
         await model.refresh()
 
         // S-001
-        check("S-001 ~/Applications counts as an Applications folder",
-              ApplicationsFolder.contains(NSHomeDirectory() + "/Applications/Cubby.app", home: NSHomeDirectory()))
-        check("S-001 Downloads does not", !ApplicationsFolder.contains(NSHomeDirectory() + "/Downloads/Cubby.app", home: NSHomeDirectory()))
+        check("S-001 /Applications counts", ApplicationsFolder.contains("/Applications/Cubby.app"))
+        check("S-001 ~/Applications does not", !ApplicationsFolder.contains(NSHomeDirectory() + "/Applications/Cubby.app"))
+        check("S-001 this copy runs from /Applications", ApplicationsFolder.contains(Bundle.main.bundlePath))
 
         // S-004
         check("S-004 apps are grouped by bundle id", model.apps.first { $0.bundleID == "com.example.stats" }?.iconCount == 3)

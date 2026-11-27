@@ -4,7 +4,7 @@ import CubbyKit
 /// Cubby's own icon in the menu bar. Click: show or hide Hidden apps.
 /// Option-click: show everything. Right-click or Control-click: the menu.
 final class Chevron: NSObject, NSMenuDelegate {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item: NSStatusItem
     private let model: AppModel
     private let openPermission: () -> Void
     private let openSettings: () -> Void
@@ -13,8 +13,16 @@ final class Chevron: NSObject, NSMenuDelegate {
         self.model = model
         self.openPermission = openPermission
         self.openSettings = openSettings
+        // A new icon lands at the far left of the icons, which on a notched Mac
+        // is under the notch. On first launch, ask for the spot next to Control
+        // Center; after that macOS keeps wherever the user ⌘-drags it.
+        let positionKey = "NSStatusItem Preferred Position \(Self.autosaveName)"
+        if UserDefaults.standard.object(forKey: positionKey) == nil {
+            UserDefaults.standard.set(0, forKey: positionKey)
+        }
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
-        item.autosaveName = "CubbyChevron"
+        item.autosaveName = Self.autosaveName
         if let button = item.button {
             button.target = self
             button.action = #selector(clicked)
@@ -23,6 +31,8 @@ final class Chevron: NSObject, NSMenuDelegate {
         }
         update()
     }
+
+    static let autosaveName = "CubbyChevron"
 
     /// Redraws the chevron for the current mode and status.
     func update() {

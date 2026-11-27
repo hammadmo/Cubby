@@ -5,11 +5,14 @@ public struct MenuBarIcon: Equatable, Sendable {
     public var bundleID: String?
     public var appName: String
     public var pid: Int32
+    /// Where the app runs from. macOS hides apps outside /Applications whenever Cubby hides.
+    public var appPath: String?
 
-    public init(bundleID: String?, appName: String, pid: Int32) {
+    public init(bundleID: String?, appName: String, pid: Int32, appPath: String? = nil) {
         self.bundleID = bundleID
         self.appName = appName
         self.pid = pid
+        self.appPath = appPath
     }
 }
 
@@ -21,13 +24,17 @@ public struct MenuBarApp: Identifiable, Equatable, Sendable {
     public var name: String
     public var iconCount: Int
     public var isRunning: Bool
+    /// False for an app macOS can't keep visible while Cubby hides: no bundle
+    /// id, or running from outside /Applications.
+    public var canStayShown: Bool
 
-    public init(id: String, bundleID: String?, name: String, iconCount: Int, isRunning: Bool) {
+    public init(id: String, bundleID: String?, name: String, iconCount: Int, isRunning: Bool, canStayShown: Bool = true) {
         self.id = id
         self.bundleID = bundleID
         self.name = name
         self.iconCount = iconCount
         self.isRunning = isRunning
+        self.canStayShown = canStayShown
     }
 }
 
@@ -48,7 +55,9 @@ public enum Inventory {
             let id = icon.bundleID ?? "pid:\(icon.pid)"
             if byID[id] == nil {
                 order.append(id)
-                byID[id] = MenuBarApp(id: id, bundleID: icon.bundleID, name: icon.appName, iconCount: 0, isRunning: true)
+                let inApplications = icon.appPath.map(ApplicationsFolder.contains) ?? true
+                byID[id] = MenuBarApp(id: id, bundleID: icon.bundleID, name: icon.appName, iconCount: 0, isRunning: true,
+                                      canStayShown: icon.bundleID != nil && inApplications)
             }
             byID[id]?.iconCount += 1
         }

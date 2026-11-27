@@ -101,8 +101,8 @@ struct PermissionView: View {
 enum FolderCheck {
     static func makeAlert() -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Cubby Must Be in Applications"
-        alert.informativeText = "macOS only hides icons for apps in an Applications folder. Move Cubby there, then open it again."
+        alert.messageText = "Cubby Must Be in the Applications Folder"
+        alert.informativeText = "macOS only hides icons for apps in /Applications. Move Cubby there, then open it again."
         alert.addButton(withTitle: "Show in Finder")
         let quit = alert.addButton(withTitle: "Quit")
         quit.keyEquivalent = "\u{1b}"
@@ -112,7 +112,7 @@ enum FolderCheck {
     /// Returns false (and quits) when Cubby is outside an Applications folder.
     static func passes() -> Bool {
         let path = Bundle.main.bundlePath
-        guard !ApplicationsFolder.contains(path, home: NSHomeDirectory()) else { return true }
+        guard !ApplicationsFolder.contains(path) else { return true }
         NSApp.activate()
         if makeAlert().runModal() == .alertFirstButtonReturn {
             NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])

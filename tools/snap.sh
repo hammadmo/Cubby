@@ -3,7 +3,7 @@
 # Usage: tools/snap.sh            all pages
 #        APP_SNAPSHOT_PAGES=all,settings tools/snap.sh
 set -u
-app=~/Applications/Cubby.app/Contents/MacOS/Cubby
+app=/Applications/Cubby.app/Contents/MacOS/Cubby
 store=/tmp/Cubby-test.json
 shots=/tmp/Cubby-shots
 # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.

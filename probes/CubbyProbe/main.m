@@ -152,6 +152,7 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
         else if ([mode isEqual:@"hide"]) [self hide:arg ? arg.doubleValue : 6];
         else if ([mode isEqual:@"lift"]) [self lift:arg];
         else if ([mode isEqual:@"watch"]) [self watch:arg ? arg.doubleValue : 60];
+        else if ([mode isEqual:@"except"]) [self except:arg];
     });
 }
 
@@ -215,6 +216,20 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
                 poll();
             });
         });
+    });
+}
+
+// Allow every running app except a comma-separated list, for 6 seconds.
+- (void)except:(NSString *)list {
+    NSSet *blocked = [NSSet setWithArray:[list componentsSeparatedByString:@","]];
+    NSMutableOrderedSet *allowed = [NSMutableOrderedSet orderedSetWithObject:self.me];
+    for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
+        if (app.bundleIdentifier && ![blocked containsObject:app.bundleIdentifier]) [allowed addObject:app.bundleIdentifier];
+    }
+    L(@"allowing %lu bundles, blocking %@", (unsigned long)allowed.count, blocked);
+    MBActivate(allowed.array, ^(id a, NSError *e) {
+        self.assertion = a;
+        [self quitAfter:6];
     });
 }
 

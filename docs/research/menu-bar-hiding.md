@@ -27,7 +27,7 @@ Gotchas found:
 - AXPress on a menu extra **blocks until its menu closes**. A 0.25 s timeout returns `-25204` (cannot complete) even though the menu opened. Call it off the main thread and ignore that error.
 - The Accessibility grant survived a rebuild because the signing identity stayed the same. Always sign dev builds with the same identity.
 - Stats apps (Stats Meter, iStat) change every second, so show-on-update needs a per-app opt-in plus a cooldown (Thaw uses 45 s).
-- The app must run from an Applications folder. `~/Applications` works. [V] (Hidden Bar notes that a build folder fails.)
+- **The app must run from `/Applications`.** `~/Applications` does **not** count. On 27.2.1, Battery Helper (in `~/Applications`) was hidden although it was allowed, and Cubby in `~/Applications` hid its own chevron. Probe 1 only looked like a pass because the probe's own icon sat outside the cropped screenshot. [V] 2026-11-27 (M1 build)
 
 ## Findings
 
@@ -108,6 +108,7 @@ Patterns:
 7. **Distribution:** a direct build, not the App Store, because of the private framework and no sandbox. Expect breakage on OS updates, so keep the engine behind one protocol. [V]
 
 ## Open questions
+- Shown apps installed outside /Applications (Battery Helper, Usage Tracker, dev builds) hide whenever Cubby hides. Settings labels them. Is there a way to keep them? [U]
 - The engine is default-deny: any app missing from the allow-list is hidden, including apps Cubby has never seen. The allow-list must include every running app with no rule. [V] probe 1
 - Can the mic/camera capsule be kept with a system item id instead of showing all apps? [U]
 - Does the assertion survive sleep/wake, display changes, or a MenuBarAgent restart? [U] (S-011)
