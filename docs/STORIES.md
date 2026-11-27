@@ -286,7 +286,7 @@ Acceptance:
 - [snap] Settings › General has a shortcut recorder for "Show or hide hidden apps". It is empty by default.
 - [self] When registering the shortcut fails, the recorder shows "Unable to use this shortcut. Try another."
 - [manual] It works while another app is in full screen.
-Status: todo
+Status: doing
 
 ### S-021 Open the Cubby bar with a shortcut
 As the user, I press a second shortcut to open the Cubby bar.
@@ -295,7 +295,7 @@ Depends: S-015, S-020
 Acceptance:
 - [snap] A second recorder: "Open Cubby bar".
 - [self] Pressing the shortcut opens the bar with the first app selected.
-Status: todo
+Status: doing
 
 ### S-022 Move through the Cubby bar with the keyboard
 As the user, I use the arrow keys in the Cubby bar and press Return to open an app.
@@ -303,7 +303,7 @@ Depends: S-017, S-021
 Acceptance:
 - [snap] A focus ring shows on the selected app.
 - [self] Left and Right move the selection, Return opens the app, and Escape closes the bar.
-Status: todo
+Status: doing
 
 ## M5 System
 

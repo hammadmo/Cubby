@@ -173,6 +173,10 @@ struct GeneralSettings: View {
             Text("The section an app gets the first time Cubby sees its menu bar icon.")
                 .foregroundStyle(.secondary)
         }
+        Section("Keyboard Shortcuts") {
+            ShortcutRecorder(title: "Show or hide hidden apps", action: .toggleHidden)
+            ShortcutRecorder(title: "Open Cubby bar", action: .openBar)
+        }
         Section {
             Picker("Clicking the chevron", selection: Binding(
                 get: { model.chevronOpensBar },
@@ -182,7 +186,7 @@ struct GeneralSettings: View {
                 Text("Opens the Cubby bar").tag(true)
             }
         } footer: {
-            Text("The Cubby bar lists hidden apps under the menu bar, so they work even next to the notch.")
+            Text("The Cubby bar lists hidden apps under the menu bar, so they stay reachable on a crowded menu bar or next to the notch.")
                 .foregroundStyle(.secondary)
         }
         Section {

@@ -54,13 +54,17 @@ public struct CubbyState: Codable, Equatable, Sendable {
     /// A chevron click opens the Cubby bar instead of showing apps in the menu bar.
     /// nil until the user picks; the app then defaults by whether the Mac has a notch.
     public var chevronOpensBar: Bool?
+    /// Show or hide hidden apps from any app. Empty by default.
+    public var toggleShortcut: Shortcut?
+    /// Open the Cubby bar from any app. Empty by default.
+    public var barShortcut: Shortcut?
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -73,6 +77,8 @@ public struct CubbyState: Codable, Equatable, Sendable {
         showAllOnCapture = try c.decodeIfPresent(Bool.self, forKey: .showAllOnCapture) ?? true
         sides = try c.decodeIfPresent([String: IconSide].self, forKey: .sides) ?? [:]
         chevronOpensBar = try c.decodeIfPresent(Bool.self, forKey: .chevronOpensBar)
+        toggleShortcut = try c.decodeIfPresent(Shortcut.self, forKey: .toggleShortcut)
+        barShortcut = try c.decodeIfPresent(Shortcut.self, forKey: .barShortcut)
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }

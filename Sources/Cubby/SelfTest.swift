@@ -24,6 +24,7 @@ enum SelfTest {
         Task {
             await run(model: model, fake: fake)
             await runBar(model: model, fake: fake, bar: bar)
+            await runKeyboard(model: model, bar: bar)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -243,6 +244,63 @@ enum SelfTest {
             await model.setSection(.shown, for: clip)
         }
         check("S-019 a section changed from the bar leaves the bar", !model.barApps.hidden.contains { $0.bundleID == "com.example.clipboard" })
+    }
+
+    private static func runKeyboard(model: AppModel, bar: CubbyBar?) async {
+        // S-020
+        var accepts = true
+        var registered: [HotKeys.Action: Shortcut?] = [:]
+        model.registerShortcut = { shortcut, action in
+            guard accepts else { return false }
+            registered[action] = shortcut
+            return true
+        }
+        let optionB = Shortcut(keyCode: 11, modifiers: Shortcut.option | Shortcut.command)
+        model.setShortcut(Shortcut(keyCode: 11, modifiers: 0), for: .toggleHidden)
+        check("S-020 a shortcut without ⌘ ⌥ ⌃ is refused", model.shortcutErrors[.toggleHidden] != nil && model.state.toggleShortcut == nil)
+        model.setShortcut(optionB, for: .toggleHidden)
+        check("S-020 a good shortcut is registered and saved", registered[.toggleHidden] == optionB
+              && CubbyState.load(from: Store.url).toggleShortcut == optionB && model.shortcutErrors[.toggleHidden] == nil)
+        model.setShortcut(optionB, for: .openBar)
+        check("S-020 the same shortcut can't do both", model.shortcutErrors[.openBar] != nil && model.state.barShortcut == nil)
+        accepts = false
+        model.setShortcut(Shortcut(keyCode: 12, modifiers: Shortcut.control), for: .toggleHidden)
+        check("S-020 when registering fails, it says so and keeps the old one",
+              model.shortcutErrors[.toggleHidden] == "Unable to use this shortcut. Try another." && model.state.toggleShortcut == optionB)
+        accepts = true
+        model.setShortcut(nil, for: .toggleHidden)
+        check("S-020 Delete clears the shortcut", model.state.toggleShortcut == nil)
+        let probe = Shortcut(keyCode: 80, modifiers: Shortcut.control | Shortcut.option | Shortcut.shift | Shortcut.command)
+        check("S-020 Carbon registers a real global shortcut", HotKeys.shared.set(probe, for: .openBar))
+        HotKeys.shared.set(nil, for: .openBar)
+
+        // S-021 and S-022
+        guard let bar, let panel = bar.nsWindow as? BarPanel ?? { bar.show(); return bar.nsWindow as? BarPanel }() else {
+            check("S-021 the bar exists", false)
+            return
+        }
+        bar.close()
+        bar.show(selectFirst: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        let ordered = bar.orderedApps.compactMap(\.bundleID)
+        check("S-021 the shortcut opens the bar with the first app selected", bar.selection.bundle == ordered.first && bar.isOpen)
+        func press(_ code: UInt16) {
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                            windowNumber: panel.windowNumber, context: nil, characters: "",
+                                            charactersIgnoringModifiers: "", isARepeat: false, keyCode: code) {
+                panel.keyDown(with: event)
+            }
+        }
+        press(124)
+        check("S-022 → selects the next app", ordered.count < 2 || bar.selection.bundle == ordered[1])
+        press(123)
+        press(123)
+        check("S-022 ← stops at the first app", bar.selection.bundle == ordered.first)
+        var opened: String?
+        model.pressIcon = { bundle, _, _, _ in opened = bundle; return .pressed }
+        press(36)
+        try? await Task.sleep(for: .milliseconds(300))
+        check("S-022 Return opens the selected app and closes the bar", opened == ordered.first && !bar.isOpen)
     }
 
     /// Holds a real allow-list of every running app (so nothing visibly hides), then releases it.

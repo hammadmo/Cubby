@@ -45,6 +45,10 @@ final class AppModel {
     @ObservationIgnored var pressIcon: (String, Int, Double?, Bool) async -> IconPress = {
         await MenuBarScanner.press(bundle: $0, index: $1, staleX: $2, waitForMove: $3)
     }
+    /// Why the last shortcut couldn't be used, per action (shown under its recorder).
+    var shortcutErrors: [HotKeys.Action: String] = [:]
+    /// Registers a global shortcut; the self-test can swap it.
+    @ObservationIgnored var registerShortcut: (Shortcut?, HotKeys.Action) -> Bool = { HotKeys.shared.set($0, for: $1) }
     /// The app the Cubby bar is opening right now, if any.
     private(set) var pressing: String?
 
@@ -246,6 +250,45 @@ final class AppModel {
             repeat { try? await Task.sleep(for: hideAgainUnit) } while isMenuBarBusy()
         }
         await apply()
+    }
+
+    // MARK: Shortcuts
+
+    func shortcut(for action: HotKeys.Action) -> Shortcut? {
+        action == .toggleHidden ? state.toggleShortcut : state.barShortcut
+    }
+
+    /// Registers every saved shortcut (at launch).
+    func registerShortcuts() {
+        for action in HotKeys.Action.allCases {
+            if !registerShortcut(shortcut(for: action), action) {
+                shortcutErrors[action] = "Unable to use this shortcut. Try another."
+            }
+        }
+    }
+
+    /// Sets, replaces, or (with nil) clears a shortcut. A refused shortcut keeps the old one.
+    func setShortcut(_ shortcut: Shortcut?, for action: HotKeys.Action) {
+        shortcutErrors[action] = nil
+        if let shortcut {
+            guard shortcut.isValid else {
+                shortcutErrors[action] = "Add ⌘, ⌥, or ⌃ to this shortcut."
+                return
+            }
+            let other: HotKeys.Action = action == .toggleHidden ? .openBar : .toggleHidden
+            guard self.shortcut(for: other) != shortcut else {
+                shortcutErrors[action] = "This shortcut is already used in Cubby."
+                return
+            }
+        }
+        let old = self.shortcut(for: action)
+        guard registerShortcut(shortcut, action) else {
+            shortcutErrors[action] = "Unable to use this shortcut. Try another."
+            _ = registerShortcut(old, action)
+            return
+        }
+        if action == .toggleHidden { state.toggleShortcut = shortcut } else { state.barShortcut = shortcut }
+        save()
     }
 
     func setNewAppsGoTo(_ section: MenuSection) {

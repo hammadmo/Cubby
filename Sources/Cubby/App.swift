@@ -61,6 +61,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         watchWorkspace()
+        HotKeys.shared.onPress = { [weak self] action in
+            guard let self else { return }
+            switch action {
+            case .toggleHidden: Task { await self.model.toggle() }
+            case .openBar: self.bar?.show(selectFirst: true)
+            }
+        }
+        model.registerShortcuts()
         if model.hasAccess {
             Task { await model.refresh() }
         } else {

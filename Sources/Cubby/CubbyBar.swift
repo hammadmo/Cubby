@@ -13,6 +13,8 @@ final class CubbyBar {
     private var spaceObserver: NSObjectProtocol?
     /// The chevron's frame, set by AppDelegate.
     var chevronFrame: (() -> NSRect?)?
+    /// The app picked with the arrow keys, shown with a ring.
+    let selection = BarSelection()
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -24,7 +26,9 @@ final class CubbyBar {
 
     func toggle() { isOpen ? close() : show() }
 
-    func show() {
+    /// Opens the bar. From a shortcut, the first app is selected for the arrow keys.
+    func show(selectFirst: Bool = false) {
+        selection.bundle = selectFirst ? orderedApps.first?.bundleID : nil
         let panel = self.panel ?? makePanel()
         self.panel = panel
         place(panel)
@@ -38,6 +42,7 @@ final class CubbyBar {
             // SwiftUI lays out the new list on the next pass; measure after it.
             try? await Task.sleep(for: .milliseconds(50))
             if let panel = self.panel, panel.isVisible {
+                if selectFirst, selection.bundle == nil { selection.bundle = orderedApps.first?.bundleID }
                 place(panel)
                 log.notice("bar placed at \(NSStringFromRect(panel.frame), privacy: .public) chevron=\(NSStringFromRect(self.chevronFrame?() ?? .zero), privacy: .public)")
             }
@@ -61,6 +66,7 @@ final class CubbyBar {
             openSettings: { [weak self] in self?.close(); self?.openSettings() }
         )
         .environment(model)
+        .environment(selection)
         .themed()
         let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = [.intrinsicContentSize]
@@ -75,6 +81,7 @@ final class CubbyBar {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.onEscape = { [weak self] in self?.close() }
+        panel.onKey = { [weak self] key in self?.handle(key) ?? false }
         panel.setAccessibilityLabel("Cubby bar")
         return panel
     }
@@ -89,6 +96,27 @@ final class CubbyBar {
         let x = min(max(anchor - size.width / 2, screen.frame.minX + Space.sm), screen.frame.maxX - size.width - Space.sm)
         let y = screen.frame.maxY - barHeight - Space.xs - size.height
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+    }
+
+    /// Hidden apps then Always Hidden apps, in the order the bar shows them.
+    var orderedApps: [MenuBarApp] { model.barApps.hidden + model.barApps.alwaysHidden }
+
+    /// ← → move the selection, Return opens the selected app. Returns true when handled.
+    @discardableResult
+    func handle(_ key: BarKey) -> Bool {
+        let apps = orderedApps
+        guard !apps.isEmpty else { return false }
+        let index = apps.firstIndex { $0.bundleID == selection.bundle }
+        switch key {
+        case .left:
+            selection.bundle = apps[max((index ?? apps.count) - 1, 0)].bundleID
+        case .right:
+            selection.bundle = apps[min((index ?? -1) + 1, apps.count - 1)].bundleID
+        case .open:
+            guard let index else { return false }
+            open(apps[index])
+        }
+        return true
     }
 
     /// One click: close the bar and open the app's menu. Several icons: ask which.
@@ -155,11 +183,30 @@ private final class IconChooser: NSObject {
     @objc func pick(_ sender: NSMenuItem) { choice = sender.tag }
 }
 
-/// A non-activating panel that can still take Escape.
+enum BarKey { case left, right, open }
+
+@Observable
+final class BarSelection {
+    var bundle: String?
+}
+
+/// A non-activating panel that can still take keys: Escape, ← →, Return.
 final class BarPanel: NSPanel {
     var onEscape: (() -> Void)?
+    var onKey: ((BarKey) -> Bool)?
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onEscape?() }
+
+    override func keyDown(with event: NSEvent) {
+        let key: BarKey? = switch event.keyCode {
+        case 123: .left
+        case 124: .right
+        case 36, 76, 49: .open  // Return, Enter, Space
+        default: nil
+        }
+        if let key, onKey?(key) == true { return }
+        super.keyDown(with: event)
+    }
 }
 
 struct CubbyBarView: View {
@@ -169,7 +216,7 @@ struct CubbyBarView: View {
 
     var body: some View {
         let apps = model.barApps
-        HStack(spacing: Space.sm) {
+        HStack(spacing: Space.xs) {
             if apps.hidden.isEmpty && apps.alwaysHidden.isEmpty {
                 Text("No hidden apps are running")
                     .foregroundStyle(.secondary)
@@ -190,6 +237,7 @@ struct CubbyBarView: View {
 
 private struct BarIcon: View {
     @Environment(AppModel.self) private var model
+    @Environment(BarSelection.self) private var selection
     let app: MenuBarApp
     let open: (MenuBarApp) -> Void
     let openSettings: () -> Void
@@ -198,8 +246,16 @@ private struct BarIcon: View {
         Button { open(app) } label: {
             AppIcon(bundleID: app.bundleID, size: 18)
                 .opacity(model.pressing == app.bundleID ? 0.5 : 1)
+                .padding(Space.xs)
+                .overlay {
+                    if selection.bundle == app.bundleID {
+                        RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.tint, lineWidth: 2)
+                    }
+                }
         }
         .buttonStyle(.plain)
+        .focusable(false)
+        .accessibilityAddTraits(selection.bundle == app.bundleID ? .isSelected : [])
         .help(app.name)
         .accessibilityLabel(app.name)
         .contextMenu {
