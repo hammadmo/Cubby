@@ -252,6 +252,23 @@ final class AppModel {
         await apply()
     }
 
+    // MARK: Open at login
+
+    /// Open at login as macOS reports it. Test runs never touch the real login items.
+    var loginState: LoginItem.State = Store.isOverridden ? .off : LoginItem.state
+    var loginError: String?
+    @ObservationIgnored var setLoginItem: (Bool) -> LoginItem.State? = { LoginItem.set($0) }
+
+    func setOpenAtLogin(_ on: Bool) {
+        loginError = nil
+        if let state = setLoginItem(on) {
+            loginState = state
+        } else {
+            loginError = "Unable to change Open at login."
+            if !Store.isOverridden { loginState = LoginItem.state }
+        }
+    }
+
     // MARK: Shortcuts
 
     func shortcut(for action: HotKeys.Action) -> Shortcut? {

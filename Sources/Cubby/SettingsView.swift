@@ -24,6 +24,7 @@ struct SettingsView: View {
             switch tab {
             case .apps: AppsSettings()
             case .general: GeneralSettings()
+            case .shortcuts: ShortcutSettings()
             case .appearance: AppearanceSettings()
             }
         }
@@ -35,7 +36,7 @@ struct SettingsView: View {
 
 /// The Settings tabs. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case apps, general, appearance
+    case apps, general, shortcuts, appearance
 
     var id: String { rawValue }
 
@@ -43,6 +44,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .apps: "Apps"
         case .general: "General"
+        case .shortcuts: "Shortcuts"
         case .appearance: "Appearance"
         }
     }
@@ -51,6 +53,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .apps: "menubar.rectangle"
         case .general: "gearshape"
+        case .shortcuts: "keyboard"
         case .appearance: "paintpalette"
         }
     }
@@ -162,6 +165,21 @@ struct GeneralSettings: View {
 
     var body: some View {
         Section {
+            Toggle("Open at login", isOn: Binding(
+                get: { model.loginState != .off },
+                set: { model.setOpenAtLogin($0) }
+            ))
+            if model.loginState == .needsApproval {
+                LabeledContent("Allow Cubby in Login Items to finish.") {
+                    Button("Open Login Items Settings") { LoginItem.openSettings() }
+                }
+                .foregroundStyle(.secondary)
+            }
+            if let error = model.loginError {
+                Text(error).foregroundStyle(.red)
+            }
+        }
+        Section {
             Picker("New apps go to", selection: Binding(
                 get: { model.state.newAppsGoTo },
                 set: { model.setNewAppsGoTo($0) }
@@ -172,10 +190,6 @@ struct GeneralSettings: View {
         } footer: {
             Text("The section an app gets the first time Cubby sees its menu bar icon.")
                 .foregroundStyle(.secondary)
-        }
-        Section("Keyboard Shortcuts") {
-            ShortcutRecorder(title: "Show or hide hidden apps", action: .toggleHidden)
-            ShortcutRecorder(title: "Open Cubby bar", action: .openBar)
         }
         Section {
             Picker("Clicking the chevron", selection: Binding(
@@ -209,6 +223,19 @@ struct GeneralSettings: View {
             ))
         } footer: {
             Text("While apps are hidden, macOS also hides the indicator that names the app using them.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Settings › Shortcuts: global shortcuts that work from any app.
+struct ShortcutSettings: View {
+    var body: some View {
+        Section {
+            ShortcutRecorder(title: "Show or hide hidden apps", action: .toggleHidden)
+            ShortcutRecorder(title: "Open Cubby bar", action: .openBar)
+        } footer: {
+            Text("These work from any app, even in full screen. In the Cubby bar, ← → move between apps and Return opens one.")
                 .foregroundStyle(.secondary)
         }
     }

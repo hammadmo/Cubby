@@ -293,7 +293,7 @@ As the user, I press a second shortcut to open the Cubby bar.
 Screens: settings-general
 Depends: S-015, S-020
 Acceptance:
-- [snap] A second recorder: "Open Cubby bar".
+- [snap] A second recorder: "Open Cubby bar". Both recorders live on their own Settings › Shortcuts tab.
 - [self] Pressing the shortcut opens the bar with the first app selected.
 Status: done
 
@@ -314,7 +314,13 @@ Depends: S-009
 Acceptance:
 - [snap] Settings › General has an "Open at login" toggle that reflects `SMAppService.mainApp.status`.
 - [manual] After a restart, Hidden apps are hidden within 5 seconds of login.
-Status: todo
+UX:
+- Flow: Settings › General → "Open at login" toggle → macOS adds Cubby to Login Items. Way back: turn it off.
+- Surface: an inline toggle (it changes one value).
+- States: when macOS needs approval, a line under the toggle reads "Allow Cubby in Login Items to finish." with an "Open Login Items Settings" button; on an error the line says "Unable to change Open at login." and the toggle shows the real state.
+- Words: "Open at login".
+- Access: a standard Toggle.
+Status: done
 
 ### S-024 Show a hidden app when its icon changes
 As the user, I turn on Show When It Changes for an app, and when its icon text changes Cubby shows it in the menu bar for a few seconds.

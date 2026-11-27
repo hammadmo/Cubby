@@ -25,6 +25,7 @@ enum SelfTest {
             await run(model: model, fake: fake)
             await runBar(model: model, fake: fake, bar: bar)
             await runKeyboard(model: model, bar: bar)
+            runSystem(model: model)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -301,6 +302,22 @@ enum SelfTest {
         press(36)
         try? await Task.sleep(for: .milliseconds(300))
         check("S-022 Return opens the selected app and closes the bar", opened == ordered.first && !bar.isOpen)
+    }
+
+    private static func runSystem(model: AppModel) {
+        // S-023
+        var asked: Bool?
+        model.setLoginItem = { on in asked = on; return on ? .on : .off }
+        model.setOpenAtLogin(true)
+        check("S-023 the toggle asks macOS to open Cubby at login", asked == true && model.loginState == .on)
+        model.setLoginItem = { _ in .needsApproval }
+        model.setOpenAtLogin(true)
+        check("S-023 it shows when macOS wants approval", model.loginState == .needsApproval)
+        model.setLoginItem = { _ in nil }
+        model.setOpenAtLogin(false)
+        check("S-023 a refusal says so", model.loginError == "Unable to change Open at login.")
+        model.loginError = nil
+        model.loginState = .off
     }
 
     /// Holds a real allow-list of every running app (so nothing visibly hides), then releases it.
