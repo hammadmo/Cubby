@@ -141,15 +141,16 @@ struct AppRow: View {
 /// The app's Finder icon, or a placeholder for sample and unnamed apps.
 struct AppIcon: View {
     let bundleID: String?
+    var size: CGFloat = 20
 
     var body: some View {
         if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable()
-                .frame(width: 20, height: 20)
+                .frame(width: size, height: size)
         } else {
             Image(systemName: "app.dashed")
-                .frame(width: 20, height: 20)
+                .frame(width: size, height: size)
                 .foregroundStyle(.secondary)
         }
     }
@@ -170,6 +171,18 @@ struct GeneralSettings: View {
             }
         } footer: {
             Text("The section an app gets the first time Cubby sees its menu bar icon.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
+            Picker("Clicking the chevron", selection: Binding(
+                get: { model.chevronOpensBar },
+                set: { model.setChevronOpensBar($0) }
+            )) {
+                Text("Shows hidden apps in the menu bar").tag(false)
+                Text("Opens the Cubby bar").tag(true)
+            }
+        } footer: {
+            Text("The Cubby bar lists hidden apps under the menu bar, so they work even next to the notch.")
                 .foregroundStyle(.secondary)
         }
         Section {

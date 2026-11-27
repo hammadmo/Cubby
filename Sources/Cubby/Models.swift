@@ -36,6 +36,15 @@ final class AppModel {
     /// One "second" of Hide again after; the self-test shortens it.
     @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
+    /// Where Cubby's chevron sits (Accessibility x), from the last scan.
+    @ObservationIgnored private(set) var chevronX: Double?
+    /// The Accessibility side of opening an app from the Cubby bar; the self-test fakes it.
+    @ObservationIgnored var iconPositions: (String) async -> [(label: String, x: Double)] = { await MenuBarScanner.icons(ofBundle: $0) }
+    @ObservationIgnored var pressIcon: (String, Int, Double?, Bool) async -> IconPress = {
+        await MenuBarScanner.press(bundle: $0, index: $1, staleX: $2, waitForMove: $3)
+    }
+    /// The app the Cubby bar is opening right now, if any.
+    private(set) var pressing: String?
 
     init(backend: VisibilityBackend, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
         self.hider = Hider(backend: backend)
@@ -85,6 +94,7 @@ final class AppModel {
             log.notice("drags: chevron position unknown")
             return
         }
+        self.chevronX = chevronX
         let now = DragSections.sides(of: icons, chevronX: chevronX, me: me)
         let visible = visibleBundles()
         let moves = DragSections.moves(from: state.sides, to: now, visible: visible, rules: state.rules)
@@ -156,6 +166,7 @@ final class AppModel {
         guard hasAccess else { log.notice("refresh: no Accessibility"); onChange?(); return }
         let started = Date.now
         let icons = await scan()
+        if let x = icons.first(where: { $0.bundleID == me })?.x { chevronX = x }
         log.notice("refresh: \(icons.count) icons in \(Date.now.timeIntervalSince(started), format: .fixed(precision: 2)) s")
         var found = Inventory.apps(from: icons, rules: state.rules, me: me)
         for rule in Inventory.newRules(for: found, existing: state.rules, newAppsGoTo: state.newAppsGoTo) {
@@ -181,6 +192,53 @@ final class AppModel {
         }
         undo.setActionName("Move to \(section.title)")
         save()
+        await apply()
+    }
+
+    // MARK: Cubby bar
+
+    /// Running Hidden apps, then running Always Hidden apps: what the Cubby bar shows.
+    var barApps: (hidden: [MenuBarApp], alwaysHidden: [MenuBarApp]) {
+        (apps(in: .hidden).filter(\.isRunning), apps(in: .alwaysHidden).filter(\.isRunning))
+    }
+
+    /// True when a chevron click opens the Cubby bar. Defaults to the bar on a notched Mac.
+    var chevronOpensBar: Bool { state.chevronOpensBar ?? Self.hasNotch }
+
+    static var hasNotch: Bool { (NSScreen.main?.safeAreaInsets.top ?? 0) > 0 }
+
+    func setChevronOpensBar(_ on: Bool) {
+        state.chevronOpensBar = on
+        save()
+    }
+
+    /// Opens one app's real menu: shows the app for a moment (in its own spot,
+    /// or next to Cubby if its spot is under the notch), presses its icon, and
+    /// hides it again 1 second after its menu or popover closes.
+    func openApp(_ app: MenuBarApp, icon index: Int = 0) async {
+        guard let bundle = app.bundleID, pressing == nil else { return }
+        pressing = bundle
+        defer { pressing = nil }
+        hideAgainTask?.cancel()
+        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
+        let staleX = await iconPositions(bundle).dropFirst(index).first?.x
+        var lifted = false
+        if let list = AllowList.adding(bundle, to: current) {
+            status = await hider.apply(list)
+            lifted = true
+        }
+        var result = await pressIcon(bundle, index, staleX, lifted)
+        if result == .behindNotch {
+            // Only Cubby and this app: the icon lands right next to Control Center.
+            status = await hider.apply([me, bundle])
+            result = await pressIcon(bundle, index, staleX, true)
+        }
+        log.notice("open \(bundle, privacy: .public): \(String(describing: result), privacy: .public)")
+        onChange?()
+        if result == .pressed {
+            // Wait for the menu or popover to close, then 1 more second.
+            repeat { try? await Task.sleep(for: hideAgainUnit) } while isMenuBarBusy()
+        }
         await apply()
     }
 

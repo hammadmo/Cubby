@@ -55,6 +55,15 @@ enum Snapshot {
                 }
                 delegate.permission?.close()
             }
+            if wanted("cubby-bar") {
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    delegate.bar?.show()
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/cubby-bar-\(mode).png", window: delegate.bar?.nsWindow, byRegion: true)
+                    delegate.bar?.close()
+                }
+            }
             if wanted("wrong-folder") {
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)

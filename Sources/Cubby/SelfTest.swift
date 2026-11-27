@@ -13,7 +13,7 @@ enum SelfTest {
     private static var failures = 0
     private static var count = 0
 
-    static func runIfRequested(model: AppModel) {
+    static func runIfRequested(model: AppModel, bar: CubbyBar?) {
         guard requested else { return }
         setvbuf(stdout, nil, _IOLBF, 0)
         guard Store.isOverridden, let fake = model.hider.backend as? FakeVisibility else {
@@ -23,6 +23,7 @@ enum SelfTest {
         }
         Task {
             await run(model: model, fake: fake)
+            await runBar(model: model, fake: fake, bar: bar)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -185,6 +186,63 @@ enum SelfTest {
         // S-010
         model.prepareToQuit()
         check("S-010 quitting lets go of the list", fake.live == 0 && model.status == .idle)
+    }
+
+    private static func runBar(model: AppModel, fake: FakeVisibility, bar: CubbyBar?) async {
+        let me = model.me
+        model.useSampleApps(SeedData.icons, rules: SeedData.rules)
+        await model.refresh()
+        await model.setMode(.hiding)
+
+        // S-015
+        let apps = model.barApps
+        check("S-015 the bar lists running Hidden apps", Set(apps.hidden.compactMap(\.bundleID))
+              == ["com.example.stats", "com.example.clipboard", "com.example.longname"])
+        check("S-015 then running Always Hidden apps, not quit ones", apps.alwaysHidden.compactMap(\.bundleID) == ["com.example.drive"])
+        if let bar {
+            bar.show()
+            try? await Task.sleep(for: .milliseconds(300))
+            let panel = bar.nsWindow as? NSPanel
+            check("S-015 the bar is a non-activating panel above the menu bar",
+                  panel?.styleMask.contains(.nonactivatingPanel) == true && panel?.level.rawValue == NSWindow.Level.mainMenu.rawValue + 1)
+            check("S-015 it joins all Spaces", panel?.collectionBehavior.contains(.canJoinAllSpaces) == true)
+            // S-018
+            panel?.cancelOperation(nil)
+            check("S-018 Escape closes the bar", !bar.isOpen)
+        }
+
+        // S-016
+        model.setChevronOpensBar(true)
+        check("S-016 the click setting is saved", CubbyState.load(from: Store.url).chevronOpensBar == true)
+        let before = fake.log.count
+        bar?.toggle()
+        check("S-016 opening the bar leaves the list alone", fake.log.count == before)
+        bar?.close()
+        model.setChevronOpensBar(false)
+
+        // S-017
+        var presses: [[String]] = []
+        var results: [IconPress] = [.behindNotch, .pressed]
+        model.iconPositions = { _ in [("Stats CPU", 300)] }
+        model.pressIcon = { _, _, _, _ in
+            presses.append(fake.lastActivated ?? [])
+            return results.isEmpty ? .pressed : results.removeFirst()
+        }
+        model.isMenuBarBusy = { false }
+        model.hideAgainUnit = .milliseconds(20)
+        if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) {
+            await model.openApp(stats)
+        }
+        check("S-017 first the app joins the current list", presses.first?.contains("com.example.stats") == true
+              && presses.first?.contains("com.example.weather") == true)
+        check("S-017 under the notch, only Cubby and the app", presses.dropFirst().first == [me, "com.example.stats"])
+        check("S-017 afterwards the app hides again", fake.lastActivated?.contains("com.example.stats") == false && fake.live == 1)
+
+        // S-019
+        if let clip = model.apps.first(where: { $0.bundleID == "com.example.clipboard" }) {
+            await model.setSection(.shown, for: clip)
+        }
+        check("S-019 a section changed from the bar leaves the bar", !model.barApps.hidden.contains { $0.bundleID == "com.example.clipboard" })
     }
 
     /// Holds a real allow-list of every running app (so nothing visibly hides), then releases it.

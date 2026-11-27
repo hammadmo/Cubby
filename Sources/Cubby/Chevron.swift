@@ -8,6 +8,8 @@ final class Chevron: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let openPermission: () -> Void
     private let openSettings: () -> Void
+    /// Set by AppDelegate once the Cubby bar exists.
+    var toggleBar: (() -> Void)?
 
     init(model: AppModel, openPermission: @escaping () -> Void, openSettings: @escaping () -> Void) {
         self.model = model
@@ -48,6 +50,7 @@ final class Chevron: NSObject, NSMenuDelegate {
 
     private var tooltip: String {
         if model.hiddenAppCount == 0 { return "No apps are in Hidden. Choose some in Settings." }
+        if model.chevronOpensBar { return "Open Cubby Bar (Option-click shows every app)" }
         return model.mode == .hiding ? "Show Hidden Apps (Option-click to include Always Hidden)" : "Hide Hidden Apps"
     }
 
@@ -68,6 +71,10 @@ final class Chevron: NSObject, NSMenuDelegate {
         }
         guard model.hasAccess else { openPermission(); return }
         let showAll = event.modifierFlags.contains(.option)
+        if model.chevronOpensBar && !showAll {
+            toggleBar?()
+            return
+        }
         Task { await model.toggle(showAll: showAll) }
     }
 
@@ -84,6 +91,9 @@ final class Chevron: NSObject, NSMenuDelegate {
         let toggle = menu.addItem(withTitle: title, action: #selector(toggleFromMenu), keyEquivalent: "")
         toggle.target = self
         toggle.isEnabled = model.hasAccess
+        let bar = menu.addItem(withTitle: "Open Cubby Bar", action: #selector(openBarFromMenu), keyEquivalent: "")
+        bar.target = self
+        bar.isEnabled = model.hasAccess
         menu.addItem(.separator())
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(settingsFromMenu), keyEquivalent: ",")
         settings.target = self
@@ -95,6 +105,7 @@ final class Chevron: NSObject, NSMenuDelegate {
     }
 
     @objc private func allowAccess() { openPermission() }
+    @objc private func openBarFromMenu() { toggleBar?() }
     @objc private func settingsFromMenu() { openSettings() }
     @objc private func toggleFromMenu() {
         Task { await model.toggle() }

@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var chevron: Chevron?
     private(set) var permission: PermissionWindow?
     private(set) var settings: SettingsWindow?
+    private(set) var bar: CubbyBar?
     private let capture = CaptureMonitor()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -46,11 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         let chevron = Chevron(model: model, openPermission: { permission.show() }, openSettings: { settings.show() })
         self.chevron = chevron
+        let bar = CubbyBar(model: model, openSettings: { settings.show() })
+        self.bar = bar
+        chevron.toggleBar = { bar.toggle() }
         model.onChange = { chevron.update() }
 
         if testRun {
             SeedData.useIfRequested(model: model)
-            SelfTest.runIfRequested(model: model)
+            SelfTest.runIfRequested(model: model, bar: bar)
             Snapshot.runIfRequested(delegate: self)
             return
         }

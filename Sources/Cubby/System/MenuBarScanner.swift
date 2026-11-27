@@ -57,3 +57,82 @@ enum MenuBarScanner {
         return result
     }
 }
+
+/// Opening a hidden app's real menu from the Cubby bar.
+enum IconPress: Sendable, Equatable {
+    case pressed
+    /// The icon came back, but under the notch where it can't open a menu.
+    case behindNotch
+    case notFound
+}
+
+extension MenuBarScanner {
+    /// The label and left edge of each of an app's icons. Positions of hidden
+    /// icons are stale; the press compares against them to see the icon move.
+    static func icons(ofBundle bundle: String) async -> [(label: String, x: Double)] {
+        guard let pid = pid(of: bundle) else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            children(of: pid).enumerated().map { index, child in
+                (label(of: child) ?? "Icon \(index + 1)", position(of: child) ?? -1)
+            }
+        }.value
+    }
+
+    /// Waits for the icon to move off `staleX` (when it was hidden), checks that
+    /// it isn't under the notch, then presses it. AXPress on a menu blocks until
+    /// the menu closes; with a short timeout it returns -25204, which counts as pressed.
+    static func press(bundle: String, index: Int, staleX: Double?, waitForMove: Bool) async -> IconPress {
+        guard let pid = pid(of: bundle) else { return .notFound }
+        let notchRight = Double(NSScreen.main?.auxiliaryTopRightArea?.minX ?? 0)
+        return await Task.detached(priority: .userInitiated) {
+            AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
+            var element: AXUIElement?
+            var x: Double?
+            for _ in 0..<12 {
+                let list = children(of: pid)
+                if index < list.count {
+                    element = list[index]
+                    x = position(of: list[index])
+                    if !waitForMove || x != staleX { break }
+                }
+                usleep(50_000)  // a blocking wait on this background task
+            }
+            guard let element, let x else { return .notFound }
+            if x < notchRight { return .behindNotch }
+            let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+            return result == .success || result == .cannotComplete ? .pressed : .notFound
+        }.value
+    }
+
+    private static func pid(of bundle: String) -> pid_t? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier
+    }
+
+    nonisolated private static func children(of pid: pid_t) -> [AXUIElement] {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        var bar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success,
+              let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        var children: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success else { return [] }
+        return children as? [AXUIElement] ?? []
+    }
+
+    nonisolated private static func position(of element: AXUIElement) -> Double? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(value as! AXValue, .cgPoint, &point) ? point.x : nil
+    }
+
+    nonisolated private static func label(of element: AXUIElement) -> String? {
+        for attribute in [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute] {
+            var value: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+               let text = value as? String, !text.isEmpty { return text }
+        }
+        return nil
+    }
+}

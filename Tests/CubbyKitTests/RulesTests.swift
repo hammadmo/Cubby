@@ -99,3 +99,9 @@ func applicationsFolder(_ path: String, expected: Bool) {
     #expect(state.hideAgainAfter == 10)
     #expect(state.showAllOnCapture)
 }
+
+@Test func pressingAddsTheAppToTheCurrentList() {
+    #expect(AllowList.adding("b", to: [me, "a"]) == [me, "a", "b"])
+    #expect(AllowList.adding("a", to: [me, "a"]) == nil)
+    #expect(AllowList.adding("a", to: nil) == nil)
+}

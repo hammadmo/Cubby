@@ -51,13 +51,16 @@ public struct CubbyState: Codable, Equatable, Sendable {
     public var showAllOnCapture: Bool = true
     /// Which side of the chevron each app sat on when Cubby last looked (drag-to-section).
     public var sides: [String: IconSide] = [:]
+    /// A chevron click opens the Cubby bar instead of showing apps in the menu bar.
+    /// nil until the user picks; the app then defaults by whether the Mac has a notch.
+    public var chevronOpensBar: Bool?
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -69,6 +72,7 @@ public struct CubbyState: Codable, Equatable, Sendable {
         hideAgainAfter = try c.decodeIfPresent(Int.self, forKey: .hideAgainAfter) ?? 10
         showAllOnCapture = try c.decodeIfPresent(Bool.self, forKey: .showAllOnCapture) ?? true
         sides = try c.decodeIfPresent([String: IconSide].self, forKey: .sides) ?? [:]
+        chevronOpensBar = try c.decodeIfPresent(Bool.self, forKey: .chevronOpensBar)
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }
@@ -107,6 +111,16 @@ public enum AllowList {
         }
         guard !blocked.isDisjoint(with: running) else { return nil }
         return [me] + running.subtracting(blocked).subtracting([me]).sorted()
+    }
+}
+
+public extension AllowList {
+    /// The list to hold while pressing one app's icon from the Cubby bar:
+    /// the current list plus that app, or nil when nothing needs changing
+    /// (nothing is held, so the app is already showing, or it's already on the list).
+    static func adding(_ bundle: String, to current: [String]?) -> [String]? {
+        guard let current, !current.contains(bundle) else { return nil }
+        return current + [bundle]
     }
 }
 
