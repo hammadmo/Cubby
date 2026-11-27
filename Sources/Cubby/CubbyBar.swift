@@ -28,6 +28,7 @@ final class CubbyBar {
 
     /// Opens the bar. From a shortcut, the first app is selected for the arrow keys.
     func show(selectFirst: Bool = false) {
+        selection.query = ""
         selection.bundle = selectFirst ? orderedApps.first?.bundleID : nil
         let panel = self.panel ?? makePanel()
         self.panel = panel
@@ -80,8 +81,9 @@ final class CubbyBar {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.onEscape = { [weak self] in self?.close() }
+        panel.onEscape = { [weak self] in _ = self?.handle(.escape) }
         panel.onKey = { [weak self] key in self?.handle(key) ?? false }
+        panel.isSearching = { [weak self] in !(self?.selection.query.isEmpty ?? true) }
         panel.setAccessibilityLabel("Cubby bar")
         return panel
     }
@@ -101,10 +103,30 @@ final class CubbyBar {
     /// Hidden apps then Always Hidden apps, in the order the bar shows them.
     var orderedApps: [MenuBarApp] { model.barApps.hidden + model.barApps.alwaysHidden }
 
-    /// ← → move the selection, Return opens the selected app. Returns true when handled.
+    /// What the bar shows now: every app, or the matches for what was typed, best first.
+    var visibleApps: [MenuBarApp] { AppSearch.rank(orderedApps, query: selection.query) { $0.name } }
+
+    /// Typing narrows the bar, ⌫ edits, Escape clears the text and then closes,
+    /// ← → move the selection, Return opens it. Returns true when handled.
     @discardableResult
     func handle(_ key: BarKey) -> Bool {
-        let apps = orderedApps
+        switch key {
+        case .type(let text):
+            selection.query += text
+            searchChanged()
+            return true
+        case .deleteBackward:
+            guard !selection.query.isEmpty else { return true }
+            selection.query.removeLast()
+            searchChanged()
+            return true
+        case .escape:
+            if selection.query.isEmpty { close() } else { selection.query = ""; searchChanged() }
+            return true
+        default:
+            break
+        }
+        let apps = visibleApps
         guard !apps.isEmpty else { return false }
         let index = apps.firstIndex { $0.bundleID == selection.bundle }
         switch key {
@@ -115,8 +137,19 @@ final class CubbyBar {
         case .open:
             guard let index else { return false }
             open(apps[index])
+        default:
+            break
         }
         return true
+    }
+
+    /// The first match is selected, and the bar resizes to the matches.
+    private func searchChanged() {
+        selection.bundle = visibleApps.first?.bundleID
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let panel = self.panel, panel.isVisible else { return }
+            self.place(panel)
+        }
     }
 
     /// One click: close the bar and open the app's menu. Several icons: ask which.
@@ -165,7 +198,7 @@ final class CubbyBar {
             }) { keyMonitors.append(global) }
             if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
                 guard event.keyCode == 53 else { return event }
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated { _ = self?.handle(.escape) }
                 return nil
             }) { keyMonitors.append(local) }
         }
@@ -183,11 +216,16 @@ private final class IconChooser: NSObject {
     @objc func pick(_ sender: NSMenuItem) { choice = sender.tag }
 }
 
-enum BarKey { case left, right, open }
+enum BarKey: Equatable {
+    case left, right, open, deleteBackward, escape
+    case type(String)
+}
 
 @Observable
 final class BarSelection {
     var bundle: String?
+    /// What the user typed to search the bar; empty shows every app.
+    var query = ""
 }
 
 /// A non-activating panel that can still take keys: Escape, ← →, Return.
@@ -197,12 +235,25 @@ final class BarPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onEscape?() }
 
+    /// Whether the user is typing a search (Space then types a space instead of opening).
+    var isSearching: () -> Bool = { false }
+
     override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .control, .option])
         let key: BarKey? = switch event.keyCode {
         case 123: .left
         case 124: .right
-        case 36, 76, 49: .open  // Return, Enter, Space
-        default: nil
+        case 36, 76: .open  // Return, Enter
+        case 49: isSearching() ? .type(" ") : .open  // Space
+        case 51: .deleteBackward
+        case 53: .escape
+        default:
+            if flags.isEmpty, let text = event.characters, !text.isEmpty,
+               text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 }) {
+                .type(text)
+            } else {
+                nil
+            }
         }
         if let key, onKey?(key) == true { return }
         super.keyDown(with: event)
@@ -211,27 +262,47 @@ final class BarPanel: NSPanel {
 
 struct CubbyBarView: View {
     @Environment(AppModel.self) private var model
+    @Environment(BarSelection.self) private var selection
     let open: (MenuBarApp) -> Void
     let openSettings: () -> Void
 
     var body: some View {
         let apps = model.barApps
         HStack(spacing: Space.xs) {
-            if apps.hidden.isEmpty && apps.alwaysHidden.isEmpty {
-                Text("No hidden apps are running")
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.xs)
+            if !selection.query.isEmpty {
+                search(in: apps.hidden + apps.alwaysHidden)
+            } else {
+                if apps.hidden.isEmpty && apps.alwaysHidden.isEmpty {
+                    Text("No hidden apps are running")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, Space.xs)
+                }
+                ForEach(apps.hidden) { BarIcon(app: $0, open: open, openSettings: openSettings) }
+                if !apps.hidden.isEmpty && !apps.alwaysHidden.isEmpty {
+                    Divider().frame(height: 16)
+                }
+                ForEach(apps.alwaysHidden) { BarIcon(app: $0, open: open, openSettings: openSettings) }
             }
-            ForEach(apps.hidden) { BarIcon(app: $0, open: open, openSettings: openSettings) }
-            if !apps.hidden.isEmpty && !apps.alwaysHidden.isEmpty {
-                Divider().frame(height: 16)
-            }
-            ForEach(apps.alwaysHidden) { BarIcon(app: $0, open: open, openSettings: openSettings) }
         }
         .padding(.horizontal, Space.md)
         .frame(height: 32)
         .glassEffect(.regular, in: .capsule)
         .padding(Space.xs)
+    }
+
+    /// While typing: what was typed, then the matches, best first.
+    @ViewBuilder
+    private func search(in apps: [MenuBarApp]) -> some View {
+        let matches = AppSearch.rank(apps, query: selection.query) { $0.name }
+        Label(selection.query, systemImage: "magnifyingglass")
+            .lineLimit(1)
+            .padding(.trailing, Space.xs)
+            .accessibilityLabel("Search: \(selection.query)")
+        if matches.isEmpty {
+            Text("No apps match “\(selection.query)”")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(matches) { BarIcon(app: $0, open: open, openSettings: openSettings) }
     }
 }
 

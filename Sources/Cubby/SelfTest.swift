@@ -287,10 +287,10 @@ enum SelfTest {
         try? await Task.sleep(for: .milliseconds(200))
         let ordered = bar.orderedApps.compactMap(\.bundleID)
         check("S-021 the shortcut opens the bar with the first app selected", bar.selection.bundle == ordered.first && bar.isOpen)
-        func press(_ code: UInt16) {
+        func press(_ code: UInt16, _ characters: String = "") {
             if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                                            windowNumber: panel.windowNumber, context: nil, characters: "",
-                                            charactersIgnoringModifiers: "", isARepeat: false, keyCode: code) {
+                                            windowNumber: panel.windowNumber, context: nil, characters: characters,
+                                            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) {
                 panel.keyDown(with: event)
             }
         }
@@ -304,6 +304,37 @@ enum SelfTest {
         press(36)
         try? await Task.sleep(for: .milliseconds(300))
         check("S-022 Return opens the selected app and closes the bar", opened == ordered.first && !bar.isOpen)
+
+        // S-030 (S-019 moved Clipboard History to Shown; put it back in the bar)
+        if let clip = model.apps.first(where: { $0.bundleID == "com.example.clipboard" }) {
+            await model.setSection(.hidden, for: clip)
+        }
+        bar.show(selectFirst: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        press(8, "c")
+        press(37, "l")
+        check("S-030 typing narrows the bar to matches, best first",
+              bar.visibleApps.compactMap(\.bundleID) == ["com.example.clipboard", "com.example.drive"]
+              && bar.selection.bundle == "com.example.clipboard",
+              "\(bar.visibleApps.compactMap(\.bundleID)) selected \(bar.selection.bundle ?? "-")")
+        press(51)
+        check("S-030 ⌫ edits the text", bar.selection.query == "c")
+        press(7, "x")
+        press(16, "y")
+        check("S-030 no match leaves the bar empty", bar.visibleApps.isEmpty)
+        press(53)
+        check("S-030 Escape clears the text first", bar.selection.query.isEmpty && bar.isOpen)
+        press(53)
+        check("S-030 a second Escape closes the bar", !bar.isOpen)
+        bar.show(selectFirst: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        // A one-icon app: an app with several icons opens a "which icon?" menu that waits for a click.
+        for (code, letter) in [(37, "l"), (31, "o"), (45, "n")] { press(UInt16(code), letter) }
+        opened = nil
+        press(36)
+        try? await Task.sleep(for: .milliseconds(300))
+        check("S-030 Return opens the first match", opened == "com.example.longname" && !bar.isOpen,
+              "opened \(opened ?? "-") open=\(bar.isOpen) visible \(bar.visibleApps.compactMap(\.bundleID))")
     }
 
     private static func runSystem(model: AppModel) {

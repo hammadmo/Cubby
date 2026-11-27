@@ -94,6 +94,20 @@ enum Snapshot {
                     delegate.bar?.close()
                 }
             }
+            if wanted("cubby-bar-search") {
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    delegate.bar?.show(selectFirst: true)
+                    try? await Task.sleep(for: .seconds(0.8))
+                    delegate.bar?.handle(.type("cl"))
+                    try? await Task.sleep(for: .seconds(0.5))
+                    capture(to: "\(dir)/cubby-bar-search-\(mode).png", window: delegate.bar?.nsWindow)
+                    delegate.bar?.handle(.type("zz"))
+                    try? await Task.sleep(for: .seconds(0.5))
+                    capture(to: "\(dir)/cubby-bar-nomatch-\(mode).png", window: delegate.bar?.nsWindow)
+                    delegate.bar?.close()
+                }
+            }
             if wanted("wrong-folder") {
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)

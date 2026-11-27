@@ -395,7 +395,8 @@ Acceptance:
 - [self] Typing "tail" and pressing Return opens Tailscale's menu and closes the bar.
 - [self] ⌫ edits the text, and Escape clears the text first, then closes the bar.
 - [snap] No match: the bar reads "No apps match “xyz”".
-Status: todo
+- Snapshots: cubby-bar-search-*.png, cubby-bar-nomatch-*.png. Space types a space once a search has started, and opens the selected app otherwise.
+Status: done
 
 ### S-031 Find any menu bar app, not just hidden ones
 As the user, I search in the Cubby bar and Shown apps also appear, so I can reach an icon that a crowded menu bar pushed out of sight.
