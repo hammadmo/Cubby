@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="262" y="372" width="500" height="380" rx="72" fill="#FFFFFF"/>
+  <!-- The cubby: an open-topped box, drawn as one filled shape. -->
+  <path fill="#FFFFFF" d="M224 424 H320 V680 H704 V424 H800 V680 Q800 784 696 784 H328 Q224 784 224 680 Z"/>
 </svg>

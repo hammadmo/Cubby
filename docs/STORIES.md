@@ -361,7 +361,8 @@ Status: done
 As the user, I see a Liquid Glass Cubby icon in Finder, Spotlight, and Settings.
 Acceptance:
 - [snap] An Icon Composer file at `Icon/AppIcon.icon`, checked in light, dark, and tinted looks.
-Status: todo
+- Result 2026-11-27: an open-topped cubby with two tiles inside and one popping out above the rim, white glass on warm orange (distinct from the blue Dock apps). Contact sheet: /tmp/Cubby-icon.png.
+Status: done
 
 ### S-027 Empty states in Settings › Apps
 As the user, I see a clear message when Cubby has nothing to list.
