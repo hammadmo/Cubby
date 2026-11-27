@@ -28,3 +28,8 @@ One name per idea, used on every button, menu, title, tooltip, and error.
 | Accessibility | The macOS permission Cubby needs to see icons and open their menus | AX, permissions |
 | Settings | Cubby's settings window (⌘,) | Preferences, options |
 | Quit Cubby | Exit Cubby; every icon comes back | close, exit |
+| Search | Typing in the open Cubby bar to narrow it to matching apps | filter, find, spotlight |
+| Profile | A named set of sections, like Work or Presenting | preset, layout, mode |
+| Use during | The Focus that switches to a profile | trigger, automation |
+| Show when hovering | Hidden apps come back while the pointer rests on the menu bar | hover reveal, peek |
+| Sync sections with iCloud | Keep sections the same on every Mac signed in to the same account | iCloud sync, cloud backup |

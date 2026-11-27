@@ -118,3 +118,13 @@ Patterns:
 - Does the ⌘-drag order survive hide and show? [U] (S-014)
 - Should the Cubby bar replace macOS 27's own "Show Hidden Menu Bar Items" button, or sit alongside it? [U]
 - Does an ad-hoc-signed build also work? Only the Apple Development signature was tested. [U]
+
+## Probes for M7 (planned 2026-11-27)
+The framework's own classes (listed with the ObjC runtime, `class_getImageName` on `MBAssessmentModeConfiguration`):
+- `MBAssessmentModeConfiguration` only has `initWithAllowedSystemItems:allowedBundleIdentifiers:` and `initWithUnrestrictedMenuBarItems`, so the allow-list can't name single icons. [V]
+- `MBMenuBarItemManager` has `setItems:`, `setItemWithID:isHighlighted:`, `setGloballyHidden:`, `requestMenuBarVisibility:lockToken:`, and `startMenuTrackingForItemID:`. [V] Whether a non-Apple app may call it is unknown. [U]
+- `MenuBarItemClientSession` has `triggerActionForItemID:source:eventLocation:contextIDs:completionHandler:` and `closeMenuForItemID:source:`. [V] It might open a hidden app's menu with no icon shown. [U]
+- `MBHideAttachedAVModuleAssertion` exists and may relate to the mic/camera capsule hidden in probe 6. [U]
+
+- Probe 7 (S-032): can a signed app in /Applications hide one item by ID through `MBMenuBarItemManager`, and how does it learn item IDs (`MBMenuBarItem.itemID`)?
+- Probe 8 (Later): does `triggerActionForItemID…` open a hidden item's menu from Cubby?

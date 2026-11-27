@@ -381,17 +381,103 @@ Acceptance:
 - [snap] The footer reads "Cubby 1.0 (build)".
 Status: done
 
+## M7 Find and finer control
+
+Every story below came from the Later list. Search goes first because every other story here needs a way to reach any app. Per-icon hiding is next but blocked until a probe shows macOS 27 allows it (see "Probes for M7" in docs/research/menu-bar-hiding.md).
+
+### S-030 Find an app by typing in the Cubby bar
+As the user, I open the Cubby bar and start typing, and only the apps whose name matches stay in the bar. Return opens the first match.
+Screens: cubby-bar-search
+Depends: S-017, S-022
+Acceptance:
+- [unit] Matching ignores case and accents, matches the start of any word first ("vpn" finds "Proton VPN", "pd" finds "Proton Drive"), and keeps the bar's order among equal matches.
+- [snap] Typing shows a search field at the left of the bar with the typed text; apps that don't match leave the bar.
+- [self] Typing "tail" and pressing Return opens Tailscale's menu and closes the bar.
+- [self] ⌫ edits the text, and Escape clears the text first, then closes the bar.
+- [snap] No match: the bar reads "No apps match “xyz”".
+Status: todo
+
+### S-031 Find any menu bar app, not just hidden ones
+As the user, I search in the Cubby bar and Shown apps also appear, so I can reach an icon that a crowded menu bar pushed out of sight.
+Screens: cubby-bar-search
+Depends: S-030
+Acceptance:
+- [unit] While searching, the candidates are every running app with an icon. Shown apps come after Hidden and Always Hidden apps in the same match rank.
+- [snap] A Shown app in the results carries a small "Shown" label, so it's clear it isn't hidden.
+- [self] Opening a Shown app's icon that sits behind the front app's menus uses the same out-of-sight path as S-017.
+- [manual] On this Mac, with a long menu in front (Safari), searching "claude" opens Claude's menu.
+Status: todo
+
+### S-032 Hide one icon of an app with several icons
+As the user, I hide one of an app's icons (say Stats Meter's Ping) while its other icons stay in the menu bar.
+Screens: settings-apps-icons
+Depends: S-004
+Blocked by: probe 7. macOS 27's allow-list takes bundle ids only. MenuBarClientCore also has `MBMenuBarItemManager` (`setItems:`, `setItemWithID:isHighlighted:`) and `MBMenuBarItem.itemID`; whether a third-party app may use them is unknown.
+Acceptance:
+- [manual] Probe 7 hides one item by ID from a signed app in /Applications on 27.2.1 and brings it back. If it can't, this story and S-033 move to Dropped with the probe result.
+- [unit] Rules gain per-icon sections keyed by app and item ID; an app without per-icon rules keeps hiding as a whole.
+- [self] Hiding Stats Meter's Ping icon leaves its CPU icon in the allow-list's visible set.
+Status: todo
+
+### S-033 Pick sections per icon in Settings › Apps
+As the user, I expand an app with several icons in Settings › Apps and give each icon its own section.
+Screens: settings-apps-icons
+Depends: S-032
+Acceptance:
+- [snap] A row for an app with several icons has a disclosure triangle; expanded, each icon shows its label (from Accessibility) and its own section menu.
+- [snap] An app whose icons are split across sections shows "Mixed" in its row's section menu.
+- [self] Changing one icon's section re-applies the list within 300 ms; ⌘Z undoes it.
+Status: todo
+
+### S-034 Show hidden apps by hovering over the menu bar
+As the user, I turn on "Show when hovering" and hidden apps come back while my pointer rests on an empty part of the menu bar, then leave when I move away.
+Screens: settings-general
+Depends: S-008
+Acceptance:
+- [snap] Settings › General has "Show hidden apps when hovering over the menu bar", off by default.
+- [unit] The pointer has to rest for 0.4 s in the menu bar, right of the front app's menus, before Cubby shows apps; leaving starts Hide again after.
+- [self] With a fake pointer stream, a quick pass across the menu bar doesn't show apps; resting does.
+- [manual] CPU stays under 0.5% while the option is on (measured like the M5 performance pass).
+Status: todo
+
+### S-035 Save the current sections as a profile
+As the user, I save how my apps are sorted as a named profile (say "Work" or "Presenting") and switch between profiles from the chevron menu.
+Screens: settings-profiles, chevron-menu
+Depends: S-007
+Acceptance:
+- [unit] A profile stores sections per bundle id; switching applies its sections, and apps it doesn't name keep their current section.
+- [snap] A Settings › Profiles tab lists profiles with Add (from the current sections), Rename, and Delete.
+- [snap] The chevron menu shows the profiles with a checkmark on the current one.
+- [self] Switching from Work to Presenting re-applies the list once and saves the choice.
+Status: todo
+
+### S-036 Switch profiles with a Focus
+As the user, I link a profile to a Focus (say Do Not Disturb → Presenting), and Cubby switches when that Focus turns on and back when it turns off.
+Screens: settings-profiles
+Depends: S-035
+Acceptance:
+- [manual] Check how a third-party app learns the current Focus on 27.2.1 (INFocusStatusCenter gives only on or off; a Focus Filter App Intent names the Focus). Write the result in the research file before building.
+- [snap] Each profile row has a "Use during" menu listing the user's Focuses (or "Any Focus" when only on and off is available).
+- [self] A simulated Focus change switches the profile and switches back when it ends.
+Status: todo
+
+### S-037 Sync sections across Macs with iCloud
+As the user, I sort my apps on one Mac and my other Mac picks up the same sections.
+Depends: S-009
+Acceptance:
+- [manual] Cubby's signing gains the iCloud key-value capability (a provisioning profile for com.idrmido.cubby). Check that a direct, non-App Store build can use NSUbiquitousKeyValueStore before building.
+- [unit] Merging takes the newest change per app, so a Mac that was offline doesn't overwrite newer sections.
+- [snap] Settings › General has "Sync sections with iCloud", off by default.
+- [manual] A change on one Mac appears on the other within a minute.
+Status: todo
+
 ## Later
-- Show or hide individual icons within one app (macOS 27 hides per app)
-- Search palette for menu bar apps
-- Profiles and triggers (per Wi-Fi, Focus, display)
-- Reveal on hover or scroll over the menu bar
-- Show When It Changes by comparing images (needs Screen Recording)
-- Replace or work alongside macOS 27's own "Show Hidden Menu Bar Items" button
-- iCloud sync of settings
-- macOS 26 engine (spacer + window list)
+- Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). It would remove the brief appearance in S-017. Needs probe 8.
+- Replace macOS 27's own "Show Hidden Menu Bar Items" button: S-031 covers reaching out-of-sight icons. Revisit if both buttons together prove confusing.
+- macOS 26 engine (spacer + window list): this Mac runs 27, so it can't be built or tested here.
 
 ## Dropped
+- Show When It Changes by comparing images: on macOS 27 hidden icons aren't drawn, so there is nothing to capture; text changes (S-024) cover what can be seen
 - Clock workaround: the clock opens Notification Center while apps are hidden on 27.2.1 (probe 5); S-005 keeps a manual check
 - "Move and Relaunch": one user can drag the app themselves
 - Accounts, licensing, and upgrade prompts: a personal app
