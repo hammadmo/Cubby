@@ -152,3 +152,34 @@ public enum ApplicationsFolder {
         (path as NSString).standardizingPath.hasPrefix("/Applications/")
     }
 }
+
+/// Icon spacing: the gap and selection padding macOS draws around every
+/// menu bar icon (NSStatusItemSpacing, NSStatusItemSelectionPadding in the
+/// current-host global domain). Measured on 27.2.1: 38, 30, and 26 pt per icon.
+public enum IconSpacing: String, CaseIterable, Identifiable, Sendable {
+    case standard, compact, tight
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .standard: "Default"
+        case .compact: "Compact"
+        case .tight: "Tight"
+        }
+    }
+
+    /// (spacing, selection padding), or nil for macOS's own default (keys removed).
+    public var values: (spacing: Int, padding: Int)? {
+        switch self {
+        case .standard: nil
+        case .compact: (8, 6)
+        case .tight: (4, 2)
+        }
+    }
+
+    /// The choice that matches stored values; anything unknown reads as Default.
+    public init(spacing: Int?, padding: Int?) {
+        self = Self.allCases.first { $0.values?.spacing == spacing && $0.values?.padding == padding } ?? .standard
+    }
+}

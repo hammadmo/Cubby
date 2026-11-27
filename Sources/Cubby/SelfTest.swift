@@ -27,6 +27,7 @@ enum SelfTest {
             await runKeyboard(model: model, bar: bar)
             runSystem(model: model)
             await runChanges(model: model, fake: fake)
+            await runSpacing(model: model)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -319,6 +320,24 @@ enum SelfTest {
         check("S-023 a refusal says so", model.loginError == "Unable to change Open at login.")
         model.loginError = nil
         model.loginState = .off
+    }
+
+    private static func runSpacing(model: AppModel) async {
+        // S-025
+        var written: [IconSpacing] = []
+        var relaunched: [String] = []
+        model.writeSpacing = { written.append($0) }
+        model.relaunch = { relaunched = $0 }
+        model.setIconSpacing(.compact)
+        check("S-025 Compact writes 8 and 6", written.last == .compact && IconSpacing.compact.values! == (8, 6))
+        check("S-025 it offers to relaunch running apps with icons",
+              model.relaunchOffer?.contains { $0.bundleID == "com.example.stats" } == true
+              && model.relaunchOffer?.contains { $0.bundleID == "com.example.sync" } == false)
+        await model.relaunchOfferedApps()
+        check("S-025 Relaunch Apps relaunches them", relaunched.contains("com.example.stats") && model.relaunchOffer == nil)
+        model.setIconSpacing(.standard)
+        check("S-025 Default removes the keys", written.last == .standard && IconSpacing.standard.values == nil)
+        model.relaunchOffer = nil
     }
 
     private static func runChanges(model: AppModel, fake: FakeVisibility) async {

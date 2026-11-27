@@ -346,9 +346,14 @@ Depends: S-004
 Acceptance:
 - [snap] Settings › General has "Icon spacing" with Default, Compact, and Tight.
 - [unit] Default deletes `NSStatusItemSpacing` and `NSStatusItemSelectionPadding`. Compact and Tight write the values chosen in the manual check below.
-- [manual] Pick the Compact and Tight values on this Mac. Probe 3 only tested 2, which shrank an icon from 38 to 24 pt.
+- [manual] Pick the Compact and Tight values on this Mac. Measured 2026-11-27: default 38 pt per icon, Compact 8/6 gives 30 pt, Tight 4/2 gives 26 pt.
 - [snap] After a change, a sheet lists the running apps with icons and a "Relaunch Apps" button.
-Status: todo
+UX:
+- Flow: Settings › General → "Icon spacing" → pick Compact or Tight → the "Relaunch Apps?" sheet lists running apps with icons → "Relaunch Apps" quits and reopens them, "Later" leaves them. Way back: pick Default (removes both keys) and relaunch.
+- Surface: an inline menu, then a sheet (one short task that must finish or cancel).
+- Words: "Icon spacing", "Default", "Compact", "Tight", "Relaunch Apps?", "Later", "Relaunch Apps".
+- Access: Return relaunches, Escape is Later.
+Status: done
 
 ## M6 Polish
 

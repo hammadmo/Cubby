@@ -313,6 +313,29 @@ final class AppModel {
         await apply()
     }
 
+    // MARK: Icon spacing
+
+    @ObservationIgnored var writeSpacing: (IconSpacing) -> Void = { SpacingDefaults.write($0) }
+    /// Test runs never read or change the Mac's real spacing.
+    var iconSpacing: IconSpacing = Store.isOverridden ? .standard : SpacingDefaults.current
+    /// Apps to offer a relaunch after a spacing change (the Relaunch Apps sheet).
+    var relaunchOffer: [MenuBarApp]?
+    @ObservationIgnored var relaunch: ([String]) async -> Void = { await AppRelauncher.relaunch($0) }
+
+    func setIconSpacing(_ spacing: IconSpacing) {
+        guard spacing != iconSpacing else { return }
+        iconSpacing = spacing
+        writeSpacing(spacing)
+        let candidates = apps.filter { $0.isRunning && $0.bundleID != nil }
+        relaunchOffer = candidates.isEmpty ? nil : candidates
+    }
+
+    func relaunchOfferedApps() async {
+        guard let offer = relaunchOffer else { return }
+        relaunchOffer = nil
+        await relaunch(offer.compactMap(\.bundleID))
+    }
+
     // MARK: Open at login
 
     /// Open at login as macOS reports it. Test runs never touch the real login items.

@@ -114,3 +114,11 @@ func applicationsFolder(_ path: String, expected: Bool) {
     #expect(apps.first { $0.id == "h" }?.iconCount == 3)
     #expect(apps.first { $0.id == "q" }?.isRunning == false)
 }
+
+@Test func spacingRoundTripsThroughItsValues() {
+    #expect(IconSpacing(spacing: nil, padding: nil) == .standard)
+    #expect(IconSpacing(spacing: 8, padding: 6) == .compact)
+    #expect(IconSpacing(spacing: 4, padding: 2) == .tight)
+    #expect(IconSpacing(spacing: 7, padding: 7) == .standard)
+    #expect(IconSpacing.standard.values == nil)
+}

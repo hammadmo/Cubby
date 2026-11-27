@@ -180,6 +180,17 @@ struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        content
+            .sheet(isPresented: Binding(
+                get: { model.relaunchOffer != nil },
+                set: { if !$0 { model.relaunchOffer = nil } }
+            )) {
+                RelaunchSheet()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         Section {
             Toggle("Open at login", isOn: Binding(
                 get: { model.loginState != .off },
@@ -220,6 +231,17 @@ struct GeneralSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
+            Picker("Icon spacing", selection: Binding(
+                get: { model.iconSpacing },
+                set: { model.setIconSpacing($0) }
+            )) {
+                ForEach(IconSpacing.allCases) { Text($0.title).tag($0) }
+            }
+        } footer: {
+            Text("Tighter spacing fits more icons. Apps pick it up when they open again.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
             Picker("Hide again after", selection: Binding(
                 get: { model.state.hideAgainAfter },
                 set: { model.setHideAgainAfter($0) }
@@ -254,5 +276,34 @@ struct ShortcutSettings: View {
             Text("These work from any app, even in full screen. In the Cubby bar, ← → move between apps and Return opens one.")
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// After an icon spacing change: offer to relaunch the apps it affects.
+struct RelaunchSheet: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Text("Relaunch Apps?").font(.headline)
+            Text("The new spacing applies to each app when it opens again. These apps quit and reopen; an app with unsaved work may ask first.")
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                ForEach(model.relaunchOffer ?? []) { app in
+                    Label { Text(app.name) } icon: { AppIcon(bundleID: app.bundleID, size: 16) }
+                }
+            }
+            .padding(.leading, Space.sm)
+            HStack {
+                Spacer()
+                Button("Later") { model.relaunchOffer = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("Relaunch Apps") { Task { await model.relaunchOfferedApps() } }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(Space.xl)
+        .frame(width: 380)
+        .noInitialFocus()
     }
 }

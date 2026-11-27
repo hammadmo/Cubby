@@ -46,6 +46,20 @@ enum Snapshot {
                 }
                 delegate.settings?.close()
             }
+            if wanted("relaunch-sheet") {
+                delegate.settings?.show()
+                model.settingsTab = .general
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    model.relaunchOffer = model.apps.filter { $0.isRunning && $0.bundleID != nil }
+                    try? await Task.sleep(for: .seconds(1))
+                    // The sheet is its own window attached to Settings: capture it directly.
+                    capture(to: "\(dir)/relaunch-sheet-\(mode).png", window: delegate.settings?.nsWindow?.attachedSheet)
+                    model.relaunchOffer = nil
+                    try? await Task.sleep(for: .seconds(0.5))
+                }
+                delegate.settings?.close()
+            }
             if wanted("permission") {
                 delegate.permission?.show()
                 for mode in ["light", "dark"] {
