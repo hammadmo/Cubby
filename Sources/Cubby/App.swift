@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bar = CubbyBar(model: model, openSettings: { settings.show() })
         self.bar = bar
         chevron.toggleBar = { bar.toggle() }
+        bar.chevronFrame = { chevron.frameOnScreen }
         model.onChange = { chevron.update() }
 
         if testRun {
@@ -65,6 +66,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             MenuBarScanner.registerForAccess()
             permission.show()
+        }
+    }
+
+    /// cubby://bar opens the Cubby bar (Shortcuts, scripts, tests); cubby://settings opens Settings.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == "cubby" {
+            switch url.host {
+            case "bar": bar?.show()
+            case "settings": settings?.show()
+            default: break
+            }
         }
     }
 

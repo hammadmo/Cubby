@@ -238,16 +238,16 @@ Acceptance:
 - [snap] The chevron menu gains "Open Cubby Bar".
 - [snap] A glass strip (`NSGlassEffectView`) under the chevron shows Hidden apps, a divider, then Always Hidden apps. Each app icon is 18 pt, with its name as hover help.
 - [unit] The panel is non-activating, at level `.mainMenu + 1`, and joins all Spaces.
-Status: doing
+Status: done
 
 ### S-016 Open the Cubby bar by clicking the chevron
 As the user, I choose that a chevron click opens the Cubby bar instead of showing apps in the menu bar.
 Screens: settings-general
 Depends: S-015
 Acceptance:
-- [snap] Settings › General has "Clicking the chevron" with "Shows hidden apps in the menu bar" and "Opens the Cubby bar". The default on a notched Mac is the Cubby bar.
+- [snap] Settings › General has "Clicking the chevron" with "Shows hidden apps in the menu bar" and "Opens the Cubby bar". The default is the Cubby bar on every Mac: on a crowded menu bar (this Mac has no notch) apps shown in place land behind the front app's menus.
 - [self] With the Cubby bar option, a click opens the bar and leaves the allow-list unchanged.
-Status: doing
+Status: done
 
 ### S-017 Open an app's real menu from the Cubby bar
 As the user, I click an app in the Cubby bar and its real menu opens, without the pointer moving.
@@ -258,7 +258,7 @@ Acceptance:
 - [manual] Tailscale's menu opens under its icon. A popover app (Proton VPN) stays open until dismissed.
 - [manual] The previous list returns 1 second after the menu or popover closes.
 - [manual] For an app with several icons, a click opens a small menu that names each icon.
-Status: doing
+Status: done
 
 ### S-018 Close the Cubby bar
 As the user, the Cubby bar closes when I press Escape, click elsewhere, or open an app from it.
@@ -266,7 +266,7 @@ Depends: S-015
 Acceptance:
 - [self] Escape closes the bar, and so does a click outside it.
 - [manual] No bar is left behind after switching Spaces or full-screen apps.
-Status: doing
+Status: done
 
 ### S-019 Change an app's section from the Cubby bar
 As the user, I right-click an app in the Cubby bar and move it to another section.
@@ -274,7 +274,7 @@ Depends: S-015, S-007
 Acceptance:
 - [snap] The context menu has Shown, Hidden, and Always Hidden, a checkmark on the current one, and "Settings…".
 - [unit] Choosing a section updates the `AppRule` and re-applies the list.
-Status: doing
+Status: done
 
 ## M4 Speed
 

@@ -24,6 +24,9 @@ The probe is a bundled Obj-C app, signed with the Apple Development identity and
 | 4 | Detect changes in hidden items | **Partial pass.** With Accessibility only (no Screen Recording), AX attributes of *hidden* items keep updating: Stats Meter's CPU and network descriptions changed 9 times in 8 s. Image comparison was not tested because Cubby avoids Screen Recording. [V] |
 
 Gotchas found:
+- This Mac has **no notch** (1680×1050, zero top inset). Icons "under the notch" were really pushed behind the front app's menus on a crowded bar. Cubby checks both the notch and the front app's menus before pressing. [V] 2026-11-27
+- While Cubby holds a list, macOS 27 removes hidden apps' icons from Accessibility (probe 4 had seen stale ones). Cubby decides "running" from NSWorkspace, not from icons. [V] 2026-11-27
+- Cubby can't always read its own chevron through Accessibility. The status item's own window frame is right on 27 and places the Cubby bar. [V] 2026-11-27
 - AXPress on a menu extra **blocks until its menu closes**. A 0.25 s timeout returns `-25204` (cannot complete) even though the menu opened. Call it off the main thread and ignore that error.
 - The Accessibility grant survived a rebuild because the signing identity stayed the same. Always sign dev builds with the same identity.
 - Stats apps (Stats Meter, iStat) change every second, so show-on-update needs a per-app opt-in plus a cooldown (Thaw uses 45 s).

@@ -84,7 +84,10 @@ extension MenuBarScanner {
     static func press(bundle: String, index: Int, staleX: Double?, waitForMove: Bool) async -> IconPress {
         guard let pid = pid(of: bundle) else { return .notFound }
         let notchRight = Double(NSScreen.main?.auxiliaryTopRightArea?.minX ?? 0)
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         return await Task.detached(priority: .userInitiated) {
+            // Icons left of this are under the notch or behind the front app's menus.
+            let limit = max(notchRight, frontPID.map(appMenusRightEdge) ?? 0)
             AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
             var element: AXUIElement?
             var x: Double?
@@ -98,7 +101,7 @@ extension MenuBarScanner {
                 usleep(50_000)  // a blocking wait on this background task
             }
             guard let element, let x else { return .notFound }
-            if x < notchRight { return .behindNotch }
+            if x < limit { return .behindNotch }
             let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
             return result == .success || result == .cannotComplete ? .pressed : .notFound
         }.value
@@ -117,6 +120,26 @@ extension MenuBarScanner {
         var children: CFTypeRef?
         guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success else { return [] }
         return children as? [AXUIElement] ?? []
+    }
+
+    /// The right edge of the front app's menus (File, Edit, …) in the menu bar.
+    nonisolated private static func appMenusRightEdge(_ pid: pid_t) -> Double {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        var bar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &bar) == .success,
+              let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return 0 }
+        var children: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success,
+              let menus = children as? [AXUIElement] else { return 0 }
+        return menus.compactMap { menu -> Double? in
+            guard let x = position(of: menu) else { return nil }
+            var value: CFTypeRef?
+            var size = CGSize.zero
+            if AXUIElementCopyAttributeValue(menu, kAXSizeAttribute as CFString, &value) == .success, let value,
+               CFGetTypeID(value) == AXValueGetTypeID() { AXValueGetValue(value as! AXValue, .cgSize, &size) }
+            return x + size.width
+        }.max() ?? 0
     }
 
     nonisolated private static func position(of element: AXUIElement) -> Double? {

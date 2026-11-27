@@ -9,7 +9,10 @@ final class CubbyBar {
     private let model: AppModel
     private let openSettings: () -> Void
     private var clickMonitor: Any?
+    private var keyMonitors: [Any] = []
     private var spaceObserver: NSObjectProtocol?
+    /// The chevron's frame, set by AppDelegate.
+    var chevronFrame: (() -> NSRect?)?
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -28,14 +31,26 @@ final class CubbyBar {
         panel.orderFrontRegardless()
         panel.makeKey()
         watchForDismissal()
+        log.notice("bar show at \(NSStringFromRect(panel.frame), privacy: .public) key=\(panel.isKeyWindow) chevronX=\(self.model.chevronX ?? -1)")
         // Refresh the list (new apps, quit apps) while the bar is open.
-        Task { await model.refresh(); if let panel = self.panel, panel.isVisible { place(panel) } }
+        Task {
+            await model.refresh()
+            // SwiftUI lays out the new list on the next pass; measure after it.
+            try? await Task.sleep(for: .milliseconds(50))
+            if let panel = self.panel, panel.isVisible {
+                place(panel)
+                log.notice("bar placed at \(NSStringFromRect(panel.frame), privacy: .public) chevron=\(NSStringFromRect(self.chevronFrame?() ?? .zero), privacy: .public)")
+            }
+        }
     }
 
     func close() {
+        if isOpen { log.notice("bar close") }
         panel?.orderOut(nil)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
+        keyMonitors.forEach(NSEvent.removeMonitor)
+        keyMonitors = []
         if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
         spaceObserver = nil
     }
@@ -69,7 +84,8 @@ final class CubbyBar {
         guard let screen = NSScreen.main, let content = panel.contentView else { return }
         let size = content.fittingSize
         let barHeight = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
-        let anchor = model.chevronX.map { $0 + 12 } ?? (screen.frame.maxX - 240)
+        // The chevron's own window first; Accessibility's position next; then the right side.
+        let anchor = chevronFrame?().map(\.midX) ?? model.chevronX.map { $0 + 12 } ?? (screen.frame.maxX - 240)
         let x = min(max(anchor - size.width / 2, screen.frame.minX + Space.sm), screen.frame.maxX - size.width - Space.sm)
         let y = screen.frame.maxY - barHeight - Space.xs - size.height
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -107,8 +123,23 @@ final class CubbyBar {
     private func watchForDismissal() {
         if clickMonitor == nil {
             clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated {
+                    log.notice("bar: click outside")
+                    self?.close()
+                }
             }
+            log.notice("bar: click monitor \(self.clickMonitor == nil ? "FAILED" : "on", privacy: .public)")
+        }
+        // Escape closes the bar whether or not it took key focus.
+        if keyMonitors.isEmpty {
+            if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+                if event.keyCode == 53 { MainActor.assumeIsolated { self?.close() } }
+            }) { keyMonitors.append(global) }
+            if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+                guard event.keyCode == 53 else { return event }
+                MainActor.assumeIsolated { self?.close() }
+                return nil
+            }) { keyMonitors.append(local) }
         }
         if spaceObserver == nil {
             spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -173,16 +204,12 @@ private struct BarIcon: View {
         .accessibilityLabel(app.name)
         .contextMenu {
             if let bundle = app.bundleID {
+                // Toggles render as native checkmark items in a menu.
                 ForEach(MenuSection.allCases) { section in
-                    Button {
-                        Task { await model.setSection(section, for: app) }
-                    } label: {
-                        if model.state.section(of: bundle) == section {
-                            Label(section.title, systemImage: "checkmark")
-                        } else {
-                            Text(section.title)
-                        }
-                    }
+                    Toggle(section.title, isOn: Binding(
+                        get: { model.state.section(of: bundle) == section },
+                        set: { on in if on { Task { await model.setSection(section, for: app) } } }
+                    ))
                 }
                 Divider()
             }

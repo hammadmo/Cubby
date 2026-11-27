@@ -36,6 +36,12 @@ final class Chevron: NSObject, NSMenuDelegate {
 
     static let autosaveName = "CubbyChevron"
 
+    /// The chevron's frame on screen, for placing the Cubby bar under it.
+    var frameOnScreen: NSRect? {
+        guard let window = item.button?.window, window.isVisible else { return nil }
+        return window.frame
+    }
+
     /// Redraws the chevron for the current mode and status.
     func update() {
         guard let button = item.button else { return }
@@ -64,7 +70,8 @@ final class Chevron: NSObject, NSMenuDelegate {
     }
 
     @objc private func clicked() {
-        guard let event = NSApp.currentEvent else { return }
+        guard let event = NSApp.currentEvent else { log.notice("chevron: no event"); return }
+        log.notice("chevron click type=\(event.type.rawValue) opensBar=\(self.model.chevronOpensBar) access=\(self.model.hasAccess)")
         if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
             showMenu()
             return

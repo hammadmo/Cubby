@@ -50,7 +50,11 @@ public enum Inventory {
 
     /// Groups icons by app, skips Cubby and macOS's own icons, keeps apps with
     /// no bundle id as their own rows, and adds remembered apps that aren't running.
-    public static func apps(from icons: [MenuBarIcon], rules: [String: AppRule], me: String) -> [MenuBarApp] {
+    /// `running` decides whether a remembered app is running: while Cubby hides
+    /// an app, macOS removes its icons from Accessibility, so icons alone can't.
+    /// `iconCounts` remembers how many icons an app had when last seen.
+    public static func apps(from icons: [MenuBarIcon], rules: [String: AppRule], me: String,
+                            running: Set<String> = [], iconCounts: [String: Int] = [:]) -> [MenuBarApp] {
         var byID: [String: MenuBarApp] = [:]
         var order: [String] = []
         for icon in icons {
@@ -66,7 +70,9 @@ public enum Inventory {
         }
         for rule in rules.values where byID[rule.bundleID] == nil {
             order.append(rule.bundleID)
-            byID[rule.bundleID] = MenuBarApp(id: rule.bundleID, bundleID: rule.bundleID, name: rule.name, iconCount: 0, isRunning: false)
+            let isRunning = running.contains(rule.bundleID)
+            byID[rule.bundleID] = MenuBarApp(id: rule.bundleID, bundleID: rule.bundleID, name: rule.name,
+                                             iconCount: isRunning ? max(iconCounts[rule.bundleID] ?? 1, 1) : 0, isRunning: isRunning)
         }
         return order.compactMap { byID[$0] }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

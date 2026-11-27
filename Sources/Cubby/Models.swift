@@ -38,6 +38,8 @@ final class AppModel {
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
     /// Where Cubby's chevron sits (Accessibility x), from the last scan.
     @ObservationIgnored private(set) var chevronX: Double?
+    /// How many icons each app had when last seen (hidden apps report none).
+    @ObservationIgnored private var iconCounts: [String: Int] = [:]
     /// The Accessibility side of opening an app from the Cubby bar; the self-test fakes it.
     @ObservationIgnored var iconPositions: (String) async -> [(label: String, x: Double)] = { await MenuBarScanner.icons(ofBundle: $0) }
     @ObservationIgnored var pressIcon: (String, Int, Double?, Bool) async -> IconPress = {
@@ -168,7 +170,11 @@ final class AppModel {
         let icons = await scan()
         if let x = icons.first(where: { $0.bundleID == me })?.x { chevronX = x }
         log.notice("refresh: \(icons.count) icons in \(Date.now.timeIntervalSince(started), format: .fixed(precision: 2)) s")
-        var found = Inventory.apps(from: icons, rules: state.rules, me: me)
+        for (bundle, count) in Dictionary(grouping: icons.compactMap(\.bundleID), by: { $0 }).mapValues(\.count) {
+            iconCounts[bundle] = count
+        }
+        let running = running()
+        var found = Inventory.apps(from: icons, rules: state.rules, me: me, running: running, iconCounts: iconCounts)
         for rule in Inventory.newRules(for: found, existing: state.rules, newAppsGoTo: state.newAppsGoTo) {
             state.rules[rule.bundleID] = rule
         }
@@ -176,7 +182,7 @@ final class AppModel {
         for app in found where app.isRunning {
             if let bundle = app.bundleID, state.rules[bundle]?.name != app.name { state.rules[bundle]?.name = app.name }
         }
-        found = Inventory.apps(from: icons, rules: state.rules, me: me)
+        found = Inventory.apps(from: icons, rules: state.rules, me: me, running: running, iconCounts: iconCounts)
         apps = found
         save()
         await apply()
@@ -202,10 +208,9 @@ final class AppModel {
         (apps(in: .hidden).filter(\.isRunning), apps(in: .alwaysHidden).filter(\.isRunning))
     }
 
-    /// True when a chevron click opens the Cubby bar. Defaults to the bar on a notched Mac.
-    var chevronOpensBar: Bool { state.chevronOpensBar ?? Self.hasNotch }
-
-    static var hasNotch: Bool { (NSScreen.main?.safeAreaInsets.top ?? 0) > 0 }
+    /// True when a chevron click opens the Cubby bar. Defaults to the bar: on a
+    /// crowded menu bar (or a notch) apps shown in place can land out of sight.
+    var chevronOpensBar: Bool { state.chevronOpensBar ?? true }
 
     func setChevronOpensBar(_ on: Bool) {
         state.chevronOpensBar = on
@@ -230,6 +235,7 @@ final class AppModel {
         var result = await pressIcon(bundle, index, staleX, lifted)
         if result == .behindNotch {
             // Only Cubby and this app: the icon lands right next to Control Center.
+            log.notice("open \(bundle, privacy: .public): out of sight, retrying with Cubby and the app only")
             status = await hider.apply([me, bundle])
             result = await pressIcon(bundle, index, staleX, true)
         }

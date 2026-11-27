@@ -105,3 +105,12 @@ func applicationsFolder(_ path: String, expected: Bool) {
     #expect(AllowList.adding("a", to: [me, "a"]) == nil)
     #expect(AllowList.adding("a", to: nil) == nil)
 }
+
+@Test func hiddenAppsWithoutIconsStillCountAsRunning() {
+    let rules = ["h": AppRule(bundleID: "h", name: "Hidden One", section: .hidden),
+                 "q": AppRule(bundleID: "q", name: "Quit One", section: .hidden)]
+    let apps = Inventory.apps(from: [], rules: rules, me: me, running: ["h"], iconCounts: ["h": 3])
+    #expect(apps.first { $0.id == "h" }?.isRunning == true)
+    #expect(apps.first { $0.id == "h" }?.iconCount == 3)
+    #expect(apps.first { $0.id == "q" }?.isRunning == false)
+}
