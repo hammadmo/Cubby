@@ -172,5 +172,27 @@ struct GeneralSettings: View {
             Text("The section an app gets the first time Cubby sees its menu bar icon.")
                 .foregroundStyle(.secondary)
         }
+        Section {
+            Picker("Hide again after", selection: Binding(
+                get: { model.state.hideAgainAfter },
+                set: { model.setHideAgainAfter($0) }
+            )) {
+                ForEach(CubbyState.hideAgainChoices, id: \.self) { seconds in
+                    Text(seconds == 0 ? "Never" : "\(seconds) seconds").tag(seconds)
+                }
+            }
+        } footer: {
+            Text("Cubby waits while the pointer is in the menu bar or a menu is open.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
+            Toggle("Show all apps when the microphone or camera turns on", isOn: Binding(
+                get: { model.state.showAllOnCapture },
+                set: { model.setShowAllOnCapture($0) }
+            ))
+        } footer: {
+            Text("While apps are hidden, macOS also hides the indicator that names the app using them.")
+                .foregroundStyle(.secondary)
+        }
     }
 }

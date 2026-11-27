@@ -91,3 +91,11 @@ func applicationsFolder(_ path: String, expected: Bool) {
     let new = Inventory.newRules(for: apps, existing: rules, newAppsGoTo: .hidden)
     #expect(new == [AppRule(bundleID: "x", name: "X", section: .hidden)])
 }
+
+@Test func olderFilesKeepTheirRules() throws {
+    let json = #"{"rules":{"x":{"bundleID":"x","name":"X","section":"hidden"}},"mode":"hiding","newAppsGoTo":"shown"}"#
+    let state = try JSONDecoder().decode(CubbyState.self, from: Data(json.utf8))
+    #expect(state.rules["x"]?.section == .hidden)
+    #expect(state.hideAgainAfter == 10)
+    #expect(state.showAllOnCapture)
+}

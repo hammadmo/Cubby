@@ -70,6 +70,15 @@ public final class Hider {
         return status
     }
 
+    /// Activates the held list again, for when macOS may have dropped it
+    /// (wake, display changes). The new assertion starts before the old one ends.
+    @discardableResult
+    public func reassert() async -> HiderStatus {
+        guard let bundles = held, token != nil else { return status }
+        held = nil  // makes apply treat the same list as new
+        return await apply(bundles)
+    }
+
     /// Lets go of the list: every icon comes back.
     public func release() {
         if let token { backend.invalidate(token) }

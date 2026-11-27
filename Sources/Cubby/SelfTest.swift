@@ -110,6 +110,47 @@ enum SelfTest {
         await model.apply()
         check("S-005 the next apply recovers", fake.live == 1)
 
+        // S-011
+        await model.setMode(.hiding)
+        let before = fake.log.count
+        await model.reassert()
+        check("S-011 wake re-holds the list, new before old",
+              Array(fake.log.dropFirst(before)) == ["activate", "invalidate"] && fake.live == 1)
+
+        // S-012
+        model.hideAgainUnit = .milliseconds(20)
+        model.setHideAgainAfter(5)
+        model.isMenuBarBusy = { false }
+        await model.toggle()
+        check("S-012 a click shows Hidden apps", model.mode == .showing)
+        try? await Task.sleep(for: .milliseconds(250))
+        check("S-012 they hide again after the delay", model.mode == .hiding)
+        var busy = true
+        model.isMenuBarBusy = { busy }
+        await model.toggle()
+        try? await Task.sleep(for: .milliseconds(300))
+        check("S-012 the delay starts over while the menu bar is busy", model.mode == .showing)
+        busy = false
+        try? await Task.sleep(for: .milliseconds(250))
+        check("S-012 and hides once it is free", model.mode == .hiding)
+        model.setHideAgainAfter(0)
+        await model.toggle()
+        try? await Task.sleep(for: .milliseconds(250))
+        check("S-012 Never keeps them shown", model.mode == .showing)
+        await model.setMode(.hiding)
+
+        // S-013
+        model.setShowAllOnCapture(true)
+        await model.captureStarted()
+        check("S-013 a capture start shows every app", model.mode == .showingAll && fake.live == 0)
+        await model.toggle()
+        check("S-013 hiding again while capture continues stays hidden", model.mode == .hiding && fake.live == 1)
+        model.setShowAllOnCapture(false)
+        await model.captureStarted()
+        check("S-013 the setting off leaves apps hidden", model.mode == .hiding)
+        model.setShowAllOnCapture(true)
+        model.setHideAgainAfter(10)
+
         // S-010
         model.prepareToQuit()
         check("S-010 quitting lets go of the list", fake.live == 0 && model.status == .idle)

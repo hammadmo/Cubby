@@ -31,6 +31,11 @@ final class AppModel {
     }
     /// Told after every change the chevron shows (mode, status, access).
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Whether the user is in the menu bar or one of its menus (Hide again after waits).
+    @ObservationIgnored var isMenuBarBusy: () -> Bool = { MenuBarActivity.isBusy() }
+    /// One "second" of Hide again after; the self-test shortens it.
+    @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
+    @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
 
     init(backend: VisibilityBackend, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
         self.hider = Hider(backend: backend)
@@ -54,6 +59,7 @@ final class AppModel {
     // MARK: Chevron
 
     /// A click: hide when showing, show when hiding. Option-click shows everything.
+    /// Showing starts the Hide again after timer.
     func toggle(showAll: Bool = false) async {
         if showAll {
             state.mode = .showingAll
@@ -62,12 +68,47 @@ final class AppModel {
         }
         save()
         await apply()
+        scheduleHideAgain()
     }
 
     func setMode(_ mode: BarMode) async {
+        if mode == .hiding { hideAgainTask?.cancel() }
         state.mode = mode
         save()
         await apply()
+    }
+
+    /// After the chosen delay, hides again. While the menu bar is busy (pointer
+    /// in it, a menu or popover open) the delay starts over.
+    func scheduleHideAgain() {
+        hideAgainTask?.cancel()
+        guard state.mode != .hiding, state.hideAgainAfter > 0 else { return }
+        let delay = hideAgainUnit * state.hideAgainAfter
+        hideAgainTask = Task { [weak self] in
+            repeat {
+                try? await Task.sleep(for: delay)
+                if Task.isCancelled { return }
+            } while self?.isMenuBarBusy() == true
+            guard let self, self.state.mode != .hiding else { return }
+            await self.setMode(.hiding)
+        }
+    }
+
+    /// Wake, a display change, or a new session: macOS may have dropped the held
+    /// list, so hold it again (new before old, no flicker) and re-check running apps.
+    func reassert() async {
+        status = await hider.reassert()
+        await apply()
+    }
+
+    /// A microphone or camera turned on: show every app once so macOS's capsule
+    /// naming the app appears. Hiding again afterwards stays hidden.
+    func captureStarted() async {
+        guard state.showAllOnCapture, state.mode != .showingAll else { return }
+        guard case .holding = status else { return }
+        hideAgainTask?.cancel()
+        log.notice("capture started: showing all apps")
+        await setMode(.showingAll)
     }
 
     /// Re-applies the allow-list for the current mode, rules, and running apps.
@@ -121,6 +162,17 @@ final class AppModel {
         save()
     }
 
+    func setHideAgainAfter(_ seconds: Int) {
+        state.hideAgainAfter = seconds
+        save()
+        if state.mode != .hiding { scheduleHideAgain() }
+    }
+
+    func setShowAllOnCapture(_ on: Bool) {
+        state.showAllOnCapture = on
+        save()
+    }
+
     /// A newly launched app: keep it visible right away (it is on the list as
     /// an app with no rule), then place it once its icon has appeared.
     func appLaunched() async {
@@ -131,6 +183,7 @@ final class AppModel {
 
     /// Quit Cubby: let go of the list so every icon comes back.
     func prepareToQuit() {
+        hideAgainTask?.cancel()
         hider.release()
         status = .idle
     }

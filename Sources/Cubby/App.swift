@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var chevron: Chevron?
     private(set) var permission: PermissionWindow?
     private(set) var settings: SettingsWindow?
+    private let capture = CaptureMonitor()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -83,6 +84,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { _ = Task { await self?.model.apply() } }
         }
+        // S-011: hold the list again after sleep, a session switch, or a display change.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.screensDidWakeNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { _ = Task { await self?.model.reassert() } }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { _ = Task { await self?.model.reassert() } }
+        }
+        // S-013: show every app once when a microphone or camera turns on.
+        capture.onStart = { [weak self] in
+            _ = Task { await self?.model.captureStarted() }
+        }
+        capture.start()
     }
 
     /// Quit Cubby: every icon comes back before the process exits.

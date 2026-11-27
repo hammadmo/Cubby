@@ -52,3 +52,22 @@ import Testing
     fake.fails = false
     #expect(await hider.apply(["a", "b"]) == .holding(["a", "b"]))
 }
+
+@MainActor
+@Test func reassertSwapsInAFreshAssertion() async {
+    let fake = FakeVisibility()
+    let hider = Hider(backend: fake)
+    await hider.apply(["a"])
+    await hider.reassert()
+    #expect(fake.log == ["activate", "activate", "invalidate"])
+    #expect(fake.live == 1)
+    #expect(hider.status == .holding(["a"]))
+}
+
+@MainActor
+@Test func reassertWithNothingHeldDoesNothing() async {
+    let fake = FakeVisibility()
+    let hider = Hider(backend: fake)
+    await hider.reassert()
+    #expect(fake.log.isEmpty)
+}
