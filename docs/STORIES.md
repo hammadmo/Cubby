@@ -180,7 +180,7 @@ Depends: S-005
 Acceptance:
 - [unit] On wake and screen-change notifications, Cubby re-applies the current list.
 - [manual] After sleep and wake, and after connecting a display, hidden apps are still hidden.
-Status: todo
+Status: done
 
 ### S-012 Hide again after a delay
 As the user, I show the Hidden apps and Cubby hides them again after a delay I choose, but not while I'm using the menu bar.
@@ -190,7 +190,7 @@ Acceptance:
 - [snap] Settings › General has "Hide again after" with Never, 5, 10, 30, and 60 seconds. The default is 10.
 - [unit] With the fake engine, the timer restarts while "menu open" or "pointer in menu bar" is reported.
 - [manual] The bar doesn't hide under an open menu or popover, or while the pointer is in the menu bar.
-Status: todo
+Status: done
 
 ### S-013 Show the mic and camera indicator
 As the user, an app starts using my microphone or camera while apps are hidden, and Cubby shows all apps once so the indicator appears.
@@ -201,7 +201,7 @@ Acceptance:
 - [snap] Settings › General has "Show all apps when the microphone or camera turns on", on by default.
 - [unit] Input-device and camera "running somewhere" changes (CoreAudio, CoreMediaIO) trigger one show. Hiding again while capture continues stays hidden.
 - [manual] Recording in Voice Memos while hidden shows the capsule.
-Status: todo
+Status: done
 
 ### S-014 Keep the ⌘-drag order through hide and show
 As the user, I ⌘-drag icons to reorder them, and the order stays after Cubby hides and shows apps.
@@ -209,7 +209,8 @@ Depends: S-006
 Acceptance:
 - [manual] Reorder two icons, then hide and show three times; the order is unchanged.
 - [manual] If the order resets, record it in the research file and move this to Dropped with the reason.
-Status: todo
+- Result 2026-11-27: the order is kept. Dragging an icon past the chevron does not change its section; sections come only from Settings.
+Status: done
 
 ## M3 Cubby bar
 
