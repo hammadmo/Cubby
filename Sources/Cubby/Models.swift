@@ -1,61 +1,157 @@
-import Foundation
-import SwiftData
+import AppKit
 import CubbyKit
 
-@Model
-final class Item {
-    var title: String
-    var notes: String = ""
-    var isStarred: Bool = false
-    var createdAt: Date = Date.now
-    /// A stable id for links, sync, and the agent CLI.
-    var uuid: UUID = UUID()
-
-    init(title: String) {
-        self.title = title
-    }
-}
-
-/// The sidebar pages. Snapshot mode walks through every case.
-enum SidebarItem: String, CaseIterable, Identifiable {
-    case all, starred
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .all: "All Items"
-        case .starred: "Starred"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .all: "tray"
-        case .starred: "star"
-        }
-    }
-}
-
-/// App-wide state that menus, toolbars, and views share.
+/// App-wide state: the rules, the apps with icons, and what the menu bar holds.
+/// The chevron, Settings, the self-test, and snapshots all go through it.
 @Observable
 final class AppModel {
-    let container: ModelContainer
-    var sidebar: SidebarItem? = .all
-    var selection: PersistentIdentifier?
+    private(set) var state: CubbyState
+    /// Every app with a menu bar icon, plus remembered apps that aren't running.
+    private(set) var apps: [MenuBarApp] = []
+    private(set) var status: HiderStatus = .idle
+    var hasAccess: Bool
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
-    var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
+    var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .apps {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
     }
+    /// Section changes in Settings › Apps (⌘Z, ⇧⌘Z).
+    let undo = UndoManager()
 
-    init(container: ModelContainer) {
-        self.container = container
+    @ObservationIgnored let hider: Hider
+    @ObservationIgnored let me: String
+    @ObservationIgnored private let storeURL: URL
+    /// Where icons come from: Accessibility, or sample data in tests.
+    @ObservationIgnored var scan: () async -> [MenuBarIcon] = { await MenuBarScanner.scan() }
+    /// The bundle ids of every running app.
+    @ObservationIgnored var running: () -> Set<String> = {
+        Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }
+    /// Told after every change the chevron shows (mode, status, access).
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    init(backend: VisibilityBackend, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
+        self.hider = Hider(backend: backend)
+        self.storeURL = storeURL
+        self.state = CubbyState.load(from: storeURL)
+        self.hasAccess = hasAccess
+        self.me = Bundle.main.bundleIdentifier ?? "com.idrmido.cubby"
     }
 
-    func addItem(title: String = "") {
-        let item = Item(title: ItemTitle.clean(title))
-        if sidebar == .starred { item.isStarred = true }
-        container.mainContext.insert(item)
-        selection = item.id
+    var mode: BarMode { state.mode }
+
+    func apps(in section: MenuSection) -> [MenuBarApp] {
+        apps.filter { app in app.bundleID.flatMap { state.section(of: $0) } == section }
+    }
+
+    /// Apps macOS can't name: they hide whenever Cubby holds a list.
+    var unnamedApps: [MenuBarApp] { apps.filter { $0.bundleID == nil } }
+
+    var hiddenAppCount: Int { state.rules.values.filter { $0.section != .shown }.count }
+
+    // MARK: Chevron
+
+    /// A click: hide when showing, show when hiding. Option-click shows everything.
+    func toggle(showAll: Bool = false) async {
+        if showAll {
+            state.mode = .showingAll
+        } else {
+            state.mode = state.mode == .hiding ? .showing : .hiding
+        }
+        save()
+        await apply()
+    }
+
+    func setMode(_ mode: BarMode) async {
+        state.mode = mode
+        save()
+        await apply()
+    }
+
+    /// Re-applies the allow-list for the current mode, rules, and running apps.
+    @discardableResult
+    func apply() async -> HiderStatus {
+        let bundles = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
+        status = await hider.apply(bundles)
+        onChange?()
+        return status
+    }
+
+    // MARK: Apps and sections
+
+    /// Re-reads which apps have icons, gives new apps a section, and re-applies.
+    func refresh() async {
+        hasAccess = MenuBarScanner.hasAccess || Store.isOverridden
+        guard hasAccess else { onChange?(); return }
+        let icons = await scan()
+        var found = Inventory.apps(from: icons, rules: state.rules, me: me)
+        for rule in Inventory.newRules(for: found, existing: state.rules, newAppsGoTo: state.newAppsGoTo) {
+            state.rules[rule.bundleID] = rule
+        }
+        // Keep names current for apps that renamed themselves.
+        for app in found where app.isRunning {
+            if let bundle = app.bundleID, state.rules[bundle]?.name != app.name { state.rules[bundle]?.name = app.name }
+        }
+        found = Inventory.apps(from: icons, rules: state.rules, me: me)
+        apps = found
+        save()
+        await apply()
+    }
+
+    func setSection(_ section: MenuSection, for app: MenuBarApp) async {
+        guard let bundle = app.bundleID else { return }
+        let old = state.rules[bundle]?.section ?? state.newAppsGoTo
+        guard old != section else { return }
+        state.rules[bundle] = AppRule(bundleID: bundle, name: app.name, section: section)
+        undo.registerUndo(withTarget: self) { model in
+            Task { await model.setSection(old, for: app) }
+        }
+        undo.setActionName("Move to \(section.title)")
+        save()
+        await apply()
+    }
+
+    func setNewAppsGoTo(_ section: MenuSection) {
+        state.newAppsGoTo = section
+        save()
+    }
+
+    /// A newly launched app: keep it visible right away (it is on the list as
+    /// an app with no rule), then place it once its icon has appeared.
+    func appLaunched() async {
+        await apply()
+        try? await Task.sleep(for: .seconds(1.5))
+        await refresh()
+    }
+
+    /// Quit Cubby: let go of the list so every icon comes back.
+    func prepareToQuit() {
+        hider.release()
+        status = .idle
+    }
+
+    /// Sample apps for snapshots and the self-test (APP_SEED=1).
+    func useSampleApps(_ icons: [MenuBarIcon], rules: [AppRule]) {
+        for rule in rules { state.rules[rule.bundleID] = rule }
+        scan = { icons }
+        running = { Set(icons.compactMap(\.bundleID)) }
+    }
+
+    private func save() {
+        do { try state.save(to: storeURL) } catch { NSLog("Cubby: unable to save \(storeURL.path): \(error)") }
+    }
+}
+
+/// Where Cubby's rules live: ~/Library/Application Support/Cubby/Cubby.json
+enum Store {
+    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
+    static var isOverridden: Bool {
+        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
+    }
+
+    static var url: URL {
+        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return URL.applicationSupportDirectory.appending(path: "Cubby/Cubby.json")
     }
 }

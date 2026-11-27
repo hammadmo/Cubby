@@ -3,23 +3,25 @@ import IOKit.pwr_mgt
 import SwiftUI
 
 /// Screenshot mode for agents.
-///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/Cubby.app/Contents/MacOS/Cubby
-/// writes <page>-light.png and <page>-dark.png for every sidebar page, and
-/// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
+///   APP_STORE=/tmp/test.json APP_SEED=1 APP_SNAPSHOT=/tmp/shots ~/Applications/Cubby.app/Contents/MacOS/Cubby
+/// writes settings-<tab>-light.png and -dark.png for every Settings tab, plus
+/// permission-*.png and wrong-folder-*.png, then quits.
 /// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
-/// APP_SNAPSHOT_PAGES=all,starred limits the pages. Add "settings" to include Settings.
+/// APP_SNAPSHOT_PAGES=settings-apps,permission limits the pages.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
 enum Snapshot {
-    static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
+    static func runIfRequested(delegate: AppDelegate) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
-        // Snapshots never run against the real database.
+        // Snapshots never run against the real rules file.
         guard Store.isOverridden else {
             print("SNAPSHOT refused: set APP_STORE to a file in /tmp")
             NSApp.terminate(nil)
             return
         }
+        let model = delegate.model
         let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        func wanted(_ page: String) -> Bool { only?.contains(page) ?? true }
         Task {
             // A sleeping display gives screencapture nothing. Declaring user
             // activity wakes it; the assertion keeps it on until the run quits.
@@ -30,31 +32,47 @@ enum Snapshot {
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1.5))
-            for mode in ["light", "dark"] {
-                NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
-                    model.sidebar = page
-                    try? await Task.sleep(for: .seconds(0.8))
-                    capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
-                }
-            }
-            if only == nil || only?.contains("settings") == true {
-                let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-                openSettings()
+
+            if only == nil || SettingsTab.allCases.contains(where: { wanted("settings-\($0.rawValue)") }) {
+                delegate.settings?.show()
                 try? await Task.sleep(for: .seconds(1))
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    for tab in SettingsTab.allCases {
+                    for tab in SettingsTab.allCases where wanted("settings-\(tab.rawValue)") {
                         model.settingsTab = tab
                         try? await Task.sleep(for: .seconds(0.8))
-                        let settings = NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet }
-                        capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: settings)
+                        capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: delegate.settings?.nsWindow)
                     }
+                }
+                delegate.settings?.close()
+            }
+            if wanted("permission") {
+                delegate.permission?.show()
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/permission-\(mode).png", window: delegate.permission?.nsWindow)
+                }
+                delegate.permission?.close()
+            }
+            if wanted("wrong-folder") {
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    // An alert draws only inside its modal session: capture from a
+                    // timer that runs in that session, then end it.
+                    let alert = FolderCheck.makeAlert()
+                    let path = "\(dir)/wrong-folder-\(mode).png"
+                    let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+                        MainActor.assumeIsolated {
+                            capture(to: path, window: alert.window, byRegion: true)
+                            NSApp.abortModal()
+                        }
+                    }
+                    RunLoop.main.add(timer, forMode: .modalPanel)
+                    alert.runModal()
                 }
             }
             print("SNAPSHOT done \(dir)")
-            // An open sheet refuses terminate, and the run would wait forever.
-            for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
             NSApp.terminate(nil)
         }
     }
@@ -64,7 +82,9 @@ enum Snapshot {
     /// permission for the app that started this one (your terminal, or Claude).
     /// Without it, falls back to drawing the view hierarchy, which leaves
     /// sidebars and glass blank.
-    private static func capture(to path: String, window: NSWindow? = nil) {
+    /// `byRegion` captures the window's screen rectangle instead of the window
+    /// itself, for alerts, which `screencapture -l` returns blank.
+    private static func capture(to path: String, window: NSWindow? = nil, byRegion: Bool = false) {
         // Another app can hide this one while snapshots run (computer use hides
         // apps it does not control). Hidden windows cannot be captured.
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
@@ -82,7 +102,13 @@ enum Snapshot {
         for _ in 1...3 {
             let shot = Process()
             shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            if byRegion, let screen = window.screen ?? NSScreen.main {
+                let frame = window.frame
+                let top = screen.frame.maxY - frame.maxY
+                shot.arguments = ["-x", "-R", "\(Int(frame.minX)),\(Int(top)),\(Int(frame.width)),\(Int(frame.height))", path]
+            } else {
+                shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            }
             try? shot.run()
             shot.waitUntilExit()
             if FileManager.default.fileExists(atPath: path) {

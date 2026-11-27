@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import CubbyKit
+
+private let me = "com.idrmido.cubby"
+private let rules: [String: AppRule] = [
+    "a.shown": AppRule(bundleID: "a.shown", name: "Shown App", section: .shown),
+    "b.hidden": AppRule(bundleID: "b.hidden", name: "Hidden App", section: .hidden),
+    "c.always": AppRule(bundleID: "c.always", name: "Always App", section: .alwaysHidden),
+]
+private let running: Set<String> = ["a.shown", "b.hidden", "c.always", "d.unknown", me]
+
+@Test func hidingKeepsShownUnknownAndCubby() {
+    let list = AllowList.bundles(mode: .hiding, rules: rules, running: running, me: me)
+    #expect(list == [me, "a.shown", "d.unknown"])
+}
+
+@Test func showingKeepsHiddenButNotAlwaysHidden() {
+    let list = AllowList.bundles(mode: .showing, rules: rules, running: running, me: me)
+    #expect(list == [me, "a.shown", "b.hidden", "d.unknown"])
+}
+
+@Test func showingAllHoldsNothing() {
+    #expect(AllowList.bundles(mode: .showingAll, rules: rules, running: running, me: me) == nil)
+}
+
+@Test func nothingToHideHoldsNothing() {
+    // The hidden apps aren't running, so no restriction is needed.
+    #expect(AllowList.bundles(mode: .hiding, rules: rules, running: ["a.shown", me], me: me) == nil)
+}
+
+@Test("Applications folder", arguments: [
+    ("/Applications/Cubby.app", true),
+    ("/Users/me/Applications/Cubby.app", true),
+    ("/Users/me/Downloads/Cubby.app", false),
+    ("/Users/me/Projects/Cubby/.build/Cubby.app", false),
+    ("/Applications/../Users/me/Downloads/Cubby.app", false),
+])
+func applicationsFolder(_ path: String, expected: Bool) {
+    #expect(ApplicationsFolder.contains(path, home: "/Users/me") == expected)
+}
+
+@Test func stateRoundTripsAndNeverSavesShowAll() throws {
+    var state = CubbyState()
+    state.rules = rules
+    state.newAppsGoTo = .hidden
+    state.mode = .showingAll
+    let url = FileManager.default.temporaryDirectory.appending(path: "cubby-\(UUID()).json")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try state.save(to: url)
+    let loaded = CubbyState.load(from: url)
+    #expect(loaded.rules == rules)
+    #expect(loaded.newAppsGoTo == .hidden)
+    #expect(loaded.mode == .showing)
+}
+
+@Test func missingFileGivesDefaults() {
+    let state = CubbyState.load(from: URL(fileURLWithPath: "/nonexistent/cubby.json"))
+    #expect(state == CubbyState())
+}
+
+@Test func inventoryGroupsByAppAndSkipsSystemAndSelf() {
+    let icons = [
+        MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
+        MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
+        MenuBarIcon(bundleID: "com.example.statsmeter", appName: "Stats Meter", pid: 10),
+        MenuBarIcon(bundleID: "io.tailscale", appName: "Tailscale", pid: 11),
+        MenuBarIcon(bundleID: "com.apple.controlcenter", appName: "Control Center", pid: 12),
+        MenuBarIcon(bundleID: me, appName: "Cubby", pid: 13),
+        MenuBarIcon(bundleID: nil, appName: "Mystery", pid: 14),
+    ]
+    let remembered = ["gone.app": AppRule(bundleID: "gone.app", name: "Gone", section: .hidden)]
+    let apps = Inventory.apps(from: icons, rules: remembered, me: me)
+    #expect(apps.map(\.name) == ["Gone", "Stats Meter", "Mystery", "Tailscale"])
+    #expect(apps.first { $0.name == "Stats Meter" }?.iconCount == 3)
+    #expect(apps.first { $0.name == "Gone" }?.isRunning == false)
+    #expect(apps.first { $0.name == "Mystery" }?.id == "pid:14")
+}
+
+@Test func newAppsGetTheChosenSection() {
+    let apps = [
+        MenuBarApp(id: "x", bundleID: "x", name: "X", iconCount: 1, isRunning: true),
+        MenuBarApp(id: "a.shown", bundleID: "a.shown", name: "A", iconCount: 1, isRunning: true),
+        MenuBarApp(id: "pid:1", bundleID: nil, name: "N", iconCount: 1, isRunning: true),
+    ]
+    let new = Inventory.newRules(for: apps, existing: rules, newAppsGoTo: .hidden)
+    #expect(new == [AppRule(bundleID: "x", name: "X", section: .hidden)])
+}

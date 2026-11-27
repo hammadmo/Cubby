@@ -1,11 +1,10 @@
 import AppKit
-import SwiftData
 import CubbyKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/Cubby-self.store ~/Applications/Cubby.app/Contents/MacOS/Cubby --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
+/// Self-test for agents: runs the app's real model on sample apps and a fake
+/// backend, prints PASS or FAIL per check, and quits with exit code 0 or 1.
+///   tools/selftest.sh                       (fake backend: the menu bar is untouched)
+///   CUBBY_REAL_ENGINE=1 tools/selftest.sh   also holds a real allow-list for a moment
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
@@ -16,35 +15,119 @@ enum SelfTest {
 
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
-        // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
+        guard Store.isOverridden, let fake = model.hider.backend as? FakeVisibility else {
             print("SELFTEST refused: set APP_STORE to a file in /tmp")
             finish(code: 1)
             return
         }
         Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
-
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
-
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
-            }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
-
+            await run(model: model, fake: fake)
+            if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
+    }
+
+    private static func run(model: AppModel, fake: FakeVisibility) async {
+        let me = model.me
+        var running = Set(SeedData.icons.compactMap(\.bundleID)).union([me, "com.example.unseen"])
+        model.useSampleApps(SeedData.icons, rules: SeedData.rules)
+        model.running = { running }
+        await model.refresh()
+
+        // S-001
+        check("S-001 ~/Applications counts as an Applications folder",
+              ApplicationsFolder.contains(NSHomeDirectory() + "/Applications/Cubby.app", home: NSHomeDirectory()))
+        check("S-001 Downloads does not", !ApplicationsFolder.contains(NSHomeDirectory() + "/Downloads/Cubby.app", home: NSHomeDirectory()))
+
+        // S-004
+        check("S-004 apps are grouped by bundle id", model.apps.first { $0.bundleID == "com.example.stats" }?.iconCount == 3)
+        check("S-004 an app with no bundle id gets its own row", model.unnamedApps.count == 1)
+        check("S-004 a remembered app that quit says Not running",
+              model.apps.first { $0.bundleID == "com.example.sync" }?.isRunning == false)
+
+        // S-005
+        await model.setMode(.hiding)
+        let hidden = fake.lastActivated ?? []
+        check("S-005 hiding keeps Cubby first", hidden.first == me)
+        check("S-005 hiding keeps Shown apps", hidden.contains("com.example.weather"))
+        check("S-005 hiding keeps apps Cubby has never seen", hidden.contains("com.example.unseen"))
+        check("S-005 hiding drops Hidden and Always Hidden apps",
+              !hidden.contains("com.example.stats") && !hidden.contains("com.example.drive"))
+
+        // S-006
+        await model.toggle()
+        let shown = fake.lastActivated ?? []
+        check("S-006 showing brings Hidden apps back", model.mode == .showing && shown.contains("com.example.stats"))
+        check("S-006 showing keeps Always Hidden apps out", !shown.contains("com.example.drive"))
+        check("S-005 a new list is activated before the old one is invalidated",
+              Array(fake.log.suffix(2)) == ["activate", "invalidate"] && fake.live == 1)
+        await model.toggle(showAll: true)
+        check("S-006 Option-click shows everything (no list held)", model.status == .idle && fake.live == 0)
+
+        // S-007
+        await model.setMode(.hiding)
+        if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) {
+            await model.setSection(.shown, for: stats)
+            check("S-007 a section change re-applies the list", fake.lastActivated?.contains("com.example.stats") == true)
+            model.undo.undo()
+            try? await Task.sleep(for: .milliseconds(100))
+            check("S-007 ⌘Z undoes the section change", model.state.section(of: "com.example.stats") == .hidden)
+        } else {
+            check("S-007 sample app exists", false)
+        }
+
+        // S-008
+        model.setNewAppsGoTo(.hidden)
+        running.insert("com.example.newcomer")
+        let withNewcomer = SeedData.icons + [MenuBarIcon(bundleID: "com.example.newcomer", appName: "Newcomer", pid: 200)]
+        model.scan = { withNewcomer }
+        await model.apply()
+        check("S-008 a just-launched app stays visible until placed", fake.lastActivated?.contains("com.example.newcomer") == true)
+        await model.refresh()
+        check("S-008 it then gets the New apps go to section", model.state.section(of: "com.example.newcomer") == .hidden)
+        check("S-008 and hides", fake.lastActivated?.contains("com.example.newcomer") == false)
+        model.setNewAppsGoTo(.shown)
+
+        // S-009
+        let reloaded = CubbyState.load(from: Store.url)
+        check("S-009 rules survive a restart", reloaded.rules == model.state.rules)
+        check("S-009 the chevron state survives a restart", reloaded.mode == .hiding)
+
+        // S-005 failure paths
+        fake.isAvailable = false
+        await model.setMode(.showing)
+        await model.setMode(.hiding)
+        check("S-005 an unavailable engine hides nothing", model.status == .unavailable && fake.live == 0)
+        fake.isAvailable = true
+        fake.fails = true
+        await model.apply()
+        if case .failed = model.status { check("S-005 a failed activate hides nothing", fake.live == 0) } else {
+            check("S-005 a failed activate reports failure", false)
+        }
+        fake.fails = false
+        await model.apply()
+        check("S-005 the next apply recovers", fake.live == 1)
+
+        // S-010
+        model.prepareToQuit()
+        check("S-010 quitting lets go of the list", fake.live == 0 && model.status == .idle)
+    }
+
+    /// Holds a real allow-list of every running app (so nothing visibly hides), then releases it.
+    private static func runRealEngine() async {
+        let real = NativeVisibility()
+        check("S-005 MenuBarClientCore is available", real.isAvailable)
+        guard real.isAvailable else { return }
+        let everyone = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let hider = Hider(backend: real)
+        let status = await hider.apply([Bundle.main.bundleIdentifier ?? ""] + everyone.sorted())
+        if case .holding = status { check("S-005 the real engine holds a list", true) } else {
+            check("S-005 the real engine holds a list", false, "\(status)")
+        }
+        hider.release()
+        check("S-010 the real engine lets go", hider.status == .idle)
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
@@ -53,11 +136,8 @@ enum SelfTest {
         print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
     }
 
-    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
-    /// an open sheet refuses terminate, and the run would wait forever.
     static func finish(code: Int32) {
         exitCode = code
-        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }
 }

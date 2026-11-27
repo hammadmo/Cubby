@@ -1,86 +1,86 @@
 import AppKit
-import SwiftData
+import CubbyKit
 import SwiftUI
 
-// Cubby
+// Cubby: a menu bar app (LSUIElement). Its only windows are Settings and Allow Accessibility.
 //   Cubby                      the app
-//   APP_STORE=<file> Cubby     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> Cubby   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 Cubby           fill an empty /tmp store with sample items (tools/snap.sh)
-//   Cubby --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   APP_STORE=<file> Cubby     use another rules file (tests, experiments); never touches the real menu bar
+//   APP_SNAPSHOT=<dir> Cubby   save PNGs of every Settings tab and window in light and dark mode, then quit
+//   APP_SEED=1 Cubby           use sample apps instead of the real menu bar (tools/snap.sh)
+//   Cubby --selftest           run the self-test and quit with 0 or 1 (tools/selftest.sh)
+//   CUBBY_REAL_ENGINE=1        with --selftest, also hold and release a real allow-list
 //   APP_ACCENT=<id> Cubby      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 Cubby           draw the 8 pt grid and the layout probes over the window
+//   APP_GRID=1 Cubby           draw the grid and the layout probes over each window
 
+/// An AppKit entry point: Cubby has no SwiftUI scenes, only its own windows.
 @main
-struct CubbyApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
+enum CubbyMain {
+    private static let delegate = AppDelegate()
 
-    var body: some Scene {
-        Window("Cubby", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
-        }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
-            }
-        }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = delegate
+        app.run()
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Test and snapshot runs (APP_STORE set) never touch the real menu bar.
+    let model = AppModel(backend: Store.isOverridden ? FakeVisibility() : NativeVisibility())
+    private var chevron: Chevron?
+    private(set) var permission: PermissionWindow?
+    private(set) var settings: SettingsWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        NSApp.setActivationPolicy(.accessory)
+        NSApp.mainMenu = MainMenu.make()
+        let testRun = Store.isOverridden
+        if !testRun, !FolderCheck.passes() { return }
+
+        let permission = PermissionWindow(model: model) { [weak self] in
+            Task { await self?.model.refresh() }
+        }
+        self.permission = permission
+        let settings = SettingsWindow(model: model)
+        self.settings = settings
+        let chevron = Chevron(model: model, openPermission: { permission.show() }, openSettings: { settings.show() })
+        self.chevron = chevron
+        model.onChange = { chevron.update() }
+
+        if testRun {
+            SeedData.useIfRequested(model: model)
+            SelfTest.runIfRequested(model: model)
+            Snapshot.runIfRequested(delegate: self)
+            return
+        }
+
+        watchWorkspace()
+        if model.hasAccess {
+            Task { await model.refresh() }
+        } else {
+            MenuBarScanner.registerForAccess()
+            permission.show()
+        }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Settings… in the main menu (⌘, while a Cubby window is in front).
+    @objc func showSettings(_ sender: Any?) { settings?.show() }
 
-    /// The self-test's result becomes the exit code, after a normal quit.
+    /// Launches and quits change which apps must be on the list; wake and
+    /// display changes may drop the held list (S-011 checks this).
+    private func watchWorkspace() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { _ = Task { await self?.model.appLaunched() } }
+        }
+        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { _ = Task { await self?.model.apply() } }
+        }
+    }
+
+    /// Quit Cubby: every icon comes back before the process exits.
     func applicationWillTerminate(_ notification: Notification) {
+        model.prepareToQuit()
         if SelfTest.requested { exit(SelfTest.exitCode) }
-    }
-}
-
-/// Where the data lives: ~/Library/Application Support/Cubby/Cubby.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "Cubby", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "Cubby.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
     }
 }

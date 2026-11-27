@@ -1,0 +1,70 @@
+import Foundation
+
+/// One icon another app put in the menu bar, as Accessibility reports it.
+public struct MenuBarIcon: Equatable, Sendable {
+    public var bundleID: String?
+    public var appName: String
+    public var pid: Int32
+
+    public init(bundleID: String?, appName: String, pid: Int32) {
+        self.bundleID = bundleID
+        self.appName = appName
+        self.pid = pid
+    }
+}
+
+/// One row in Settings › Apps: an app with one or more icons.
+public struct MenuBarApp: Identifiable, Equatable, Sendable {
+    /// The bundle id, or "pid:<n>" for an app macOS can't name.
+    public var id: String
+    public var bundleID: String?
+    public var name: String
+    public var iconCount: Int
+    public var isRunning: Bool
+
+    public init(id: String, bundleID: String?, name: String, iconCount: Int, isRunning: Bool) {
+        self.id = id
+        self.bundleID = bundleID
+        self.name = name
+        self.iconCount = iconCount
+        self.isRunning = isRunning
+    }
+}
+
+public enum Inventory {
+    /// macOS's own icon owners. macOS keeps their icons visible, so they get no row.
+    public static let systemOwners: Set<String> = [
+        "com.apple.MenuBarAgent", "com.apple.controlcenter", "com.apple.systemuiserver",
+        "com.apple.TextInputMenuAgent", "com.apple.Spotlight", "com.apple.notificationcenterui",
+    ]
+
+    /// Groups icons by app, skips Cubby and macOS's own icons, keeps apps with
+    /// no bundle id as their own rows, and adds remembered apps that aren't running.
+    public static func apps(from icons: [MenuBarIcon], rules: [String: AppRule], me: String) -> [MenuBarApp] {
+        var byID: [String: MenuBarApp] = [:]
+        var order: [String] = []
+        for icon in icons {
+            if let bundle = icon.bundleID, bundle == me || systemOwners.contains(bundle) { continue }
+            let id = icon.bundleID ?? "pid:\(icon.pid)"
+            if byID[id] == nil {
+                order.append(id)
+                byID[id] = MenuBarApp(id: id, bundleID: icon.bundleID, name: icon.appName, iconCount: 0, isRunning: true)
+            }
+            byID[id]?.iconCount += 1
+        }
+        for rule in rules.values where byID[rule.bundleID] == nil {
+            order.append(rule.bundleID)
+            byID[rule.bundleID] = MenuBarApp(id: rule.bundleID, bundleID: rule.bundleID, name: rule.name, iconCount: 0, isRunning: false)
+        }
+        return order.compactMap { byID[$0] }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Rules for apps that have icons but no section yet.
+    public static func newRules(for apps: [MenuBarApp], existing: [String: AppRule], newAppsGoTo: MenuSection) -> [AppRule] {
+        apps.compactMap { app in
+            guard let bundle = app.bundleID, app.isRunning, existing[bundle] == nil else { return nil }
+            return AppRule(bundleID: bundle, name: app.name, section: newAppsGoTo)
+        }
+    }
+}

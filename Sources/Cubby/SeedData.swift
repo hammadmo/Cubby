@@ -1,36 +1,43 @@
 import Foundation
-import SwiftData
+import CubbyKit
 
-/// Sample data for snapshots: APP_SEED=1 with APP_STORE in /tmp fills an empty
-/// store with realistic items (short and long titles, starred and not).
-/// Replace these with your app's own types. Seed only what a person can
-/// create in the app, or the snapshots show features no one can use.
+/// Sample apps for snapshots and the self-test: APP_SEED=1 with APP_STORE in /tmp.
+/// Every field set here is something the user sets in the app: sections
+/// (Settings › Apps). Running state, icon counts, and unnamed apps come from
+/// real apps, so the samples include each of them.
 @MainActor
 enum SeedData {
-    static func insertIfRequested(into model: AppModel) {
+    static let icons: [MenuBarIcon] = [
+        MenuBarIcon(bundleID: "com.example.weather", appName: "Weather Strip", pid: 101),
+        MenuBarIcon(bundleID: "com.example.vpn", appName: "Tunnel VPN", pid: 102),
+        MenuBarIcon(bundleID: "com.example.stats", appName: "Stats", pid: 103),
+        MenuBarIcon(bundleID: "com.example.stats", appName: "Stats", pid: 103),
+        MenuBarIcon(bundleID: "com.example.stats", appName: "Stats", pid: 103),
+        MenuBarIcon(bundleID: "com.example.clipboard", appName: "Clipboard History", pid: 104),
+        MenuBarIcon(bundleID: "com.example.drive", appName: "Cloud Drive", pid: 105),
+        MenuBarIcon(bundleID: "com.example.battery", appName: "Battery Limiter", pid: 106),
+        MenuBarIcon(bundleID: "com.example.longname", appName: "A Menu Bar App With a Very Long Name That Truncates", pid: 107),
+        MenuBarIcon(bundleID: nil, appName: "Mystery Helper", pid: 108),
+    ]
+
+    static let rules: [AppRule] = [
+        AppRule(bundleID: "com.example.weather", name: "Weather Strip", section: .shown),
+        AppRule(bundleID: "com.example.vpn", name: "Tunnel VPN", section: .shown),
+        AppRule(bundleID: "com.example.battery", name: "Battery Limiter", section: .shown),
+        AppRule(bundleID: "com.example.stats", name: "Stats", section: .hidden),
+        AppRule(bundleID: "com.example.clipboard", name: "Clipboard History", section: .hidden),
+        AppRule(bundleID: "com.example.longname", name: "A Menu Bar App With a Very Long Name That Truncates", section: .hidden),
+        AppRule(bundleID: "com.example.drive", name: "Cloud Drive", section: .alwaysHidden),
+        AppRule(bundleID: "com.example.sync", name: "Old Sync Tool", section: .alwaysHidden),
+    ]
+
+    static func useIfRequested(model: AppModel) {
         guard ProcessInfo.processInfo.environment["APP_SEED"] == "1" else { return }
         guard Store.isOverridden else {
             print("APP_SEED ignored: APP_STORE must be a file in /tmp")
             return
         }
-        let context = model.container.mainContext
-        guard ((try? context.fetchCount(FetchDescriptor<Item>())) ?? 0) == 0 else { return }
-        let samples: [(String, Bool)] = [
-            ("Book the dentist", false),
-            ("Read the article about local-first software and write down three ideas worth trying", true),
-            ("Renew passport", false),
-            ("Plan the weekend trip", true),
-            ("Call Anna", false),
-            ("Back up the photo library to the external drive before the trip", false),
-            ("Groceries", false),
-            ("Draft the quarterly review", true),
-        ]
-        for (index, sample) in samples.enumerated() {
-            let item = Item(title: sample.0)
-            item.isStarred = sample.1
-            item.createdAt = Date.now.addingTimeInterval(Double(-index) * 3_600)
-            context.insert(item)
-        }
-        try? context.save()
+        model.useSampleApps(icons, rules: rules)
+        Task { await model.refresh() }
     }
 }

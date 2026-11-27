@@ -1,8 +1,8 @@
+import AppKit
+import CubbyKit
 import SwiftUI
 
-/// The Settings window (Command-Comma). One tab per topic, at most about
-/// six. Each tab is a grouped Form that sizes to its content, so the
-/// window grows to fit and shows no scroll bar it does not need.
+/// The Settings window (⌘,). One tab per topic, each a grouped Form sized to its content.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -22,6 +22,7 @@ struct SettingsView: View {
     private func page(_ tab: SettingsTab) -> some View {
         Form {
             switch tab {
+            case .apps: AppsSettings()
             case .general: GeneralSettings()
             case .appearance: AppearanceSettings()
             }
@@ -34,12 +35,13 @@ struct SettingsView: View {
 
 /// The Settings tabs. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance
+    case apps, general, appearance
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .apps: "Apps"
         case .general: "General"
         case .appearance: "Appearance"
         }
@@ -47,18 +49,127 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .apps: "menubar.rectangle"
         case .general: "gearshape"
         case .appearance: "paintpalette"
         }
     }
 }
 
-struct GeneralSettings: View {
-    @AppStorage("confirmDelete") private var confirmDelete = true
+/// Settings › Apps: every app with a menu bar icon, grouped by section.
+struct AppsSettings: View {
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section("Items") {
-            Toggle("Ask before deleting items", isOn: $confirmDelete)
+        if !model.hasAccess {
+            Section {
+                Text("Cubby needs Accessibility to see menu bar apps.")
+                Button("Open Accessibility Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        } else {
+            ForEach(MenuSection.allCases) { section in
+                let apps = model.apps(in: section)
+                if !apps.isEmpty {
+                    Section(section.title) {
+                        ForEach(apps) { AppRow(app: $0) }
+                    }
+                }
+            }
+            if !model.unnamedApps.isEmpty {
+                Section("Other") {
+                    ForEach(model.unnamedApps) { AppRow(app: $0) }
+                }
+            }
+            Section {
+                EmptyView()
+            } footer: {
+                Text("macOS keeps its own icons visible, like the clock, Wi-Fi, and Control Center.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct AppRow: View {
+    @Environment(AppModel.self) private var model
+    let app: MenuBarApp
+
+    var body: some View {
+        if let bundle = app.bundleID {
+            Picker(selection: Binding(
+                get: { model.state.section(of: bundle) ?? model.state.newAppsGoTo },
+                set: { section in Task { await model.setSection(section, for: app) } }
+            )) {
+                ForEach(MenuSection.allCases) { Text($0.title).tag($0) }
+            } label: {
+                label
+            }
+        } else {
+            LabeledContent { EmptyView() } label: { label }
+        }
+    }
+
+    private var label: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(app.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(app.name)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            AppIcon(bundleID: app.bundleID)
+        }
+        .opacity(app.isRunning ? 1 : 0.6)
+    }
+
+    private var detail: String? {
+        if app.bundleID == nil { return "Can't be shown while hiding" }
+        if !app.isRunning { return "Not running" }
+        return app.iconCount > 1 ? "\(app.iconCount) icons" : nil
+    }
+}
+
+/// The app's Finder icon, or a placeholder for sample and unnamed apps.
+struct AppIcon: View {
+    let bundleID: String?
+
+    var body: some View {
+        if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable()
+                .frame(width: 20, height: 20)
+        } else {
+            Image(systemName: "app.dashed")
+                .frame(width: 20, height: 20)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Settings › General.
+struct GeneralSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Picker("New apps go to", selection: Binding(
+                get: { model.state.newAppsGoTo },
+                set: { model.setNewAppsGoTo($0) }
+            )) {
+                Text(MenuSection.shown.title).tag(MenuSection.shown)
+                Text(MenuSection.hidden.title).tag(MenuSection.hidden)
+            }
+        } footer: {
+            Text("The section an app gets the first time Cubby sees its menu bar icon.")
+                .foregroundStyle(.secondary)
         }
     }
 }
