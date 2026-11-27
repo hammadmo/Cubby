@@ -379,7 +379,7 @@ As the user, I see Cubby's version at the bottom of Settings › General.
 Screens: settings-general
 Acceptance:
 - [snap] The footer reads "Cubby 1.0 (build)".
-Status: todo
+Status: done
 
 ## Later
 - Show or hide individual icons within one app (macOS 27 hides per app)

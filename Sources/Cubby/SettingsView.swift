@@ -192,6 +192,14 @@ struct AppIcon: View {
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
 
+    /// "Cubby 1.0 (202611272301)" from the bundle.
+    static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let short = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        return "Cubby \(short) (\(build))"
+    }
+
     var body: some View {
         content
             .sheet(isPresented: Binding(
@@ -275,6 +283,14 @@ struct GeneralSettings: View {
         } footer: {
             Text("While apps are hidden, macOS also hides the indicator that names the app using them.")
                 .foregroundStyle(.secondary)
+        }
+        Section {
+        } footer: {
+            Text(Self.version)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .textSelection(.enabled)
         }
     }
 }
