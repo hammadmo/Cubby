@@ -387,6 +387,14 @@ final class AppModel {
         status = .idle
     }
 
+    /// Snapshots of the empty state: no rules, no apps (test runs only).
+    func clearForSnapshot() {
+        guard Store.isOverridden else { return }
+        state.rules = [:]
+        apps = []
+        scan = { [] }
+    }
+
     /// Sample apps for snapshots and the self-test (APP_SEED=1).
     func useSampleApps(_ icons: [MenuBarIcon], rules: [AppRule]) {
         for rule in rules { state.rules[rule.bundleID] = rule }

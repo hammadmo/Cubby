@@ -46,6 +46,22 @@ enum Snapshot {
                 }
                 delegate.settings?.close()
             }
+            if wanted("settings-apps-states") {
+                delegate.settings?.show()
+                model.settingsTab = .apps
+                // Opening Settings refreshes the apps; let that finish before changing state.
+                try? await Task.sleep(for: .seconds(1))
+                for (name, setup) in [("noaccess", { model.hasAccess = false }),
+                                      ("empty", { model.hasAccess = true; model.clearForSnapshot() })] {
+                    setup()
+                    for mode in ["light", "dark"] {
+                        NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/settings-apps-\(name)-\(mode).png", window: delegate.settings?.nsWindow)
+                    }
+                }
+                delegate.settings?.close()
+            }
             if wanted("relaunch-sheet") {
                 delegate.settings?.show()
                 model.settingsTab = .general

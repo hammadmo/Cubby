@@ -66,12 +66,25 @@ struct AppsSettings: View {
     var body: some View {
         if !model.hasAccess {
             Section {
-                Text("Cubby needs Accessibility to see menu bar apps.")
-                Button("Open Accessibility Settings") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
+                ContentUnavailableView {
+                    Label("Allow Accessibility", systemImage: "accessibility")
+                } description: {
+                    Text("Cubby needs Accessibility to see menu bar apps.")
+                } actions: {
+                    Button("Open Accessibility Settings") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
+                    .buttonStyle(.borderedProminent)
                 }
+                .frame(maxWidth: .infinity)
+            }
+        } else if model.apps.isEmpty {
+            Section {
+                ContentUnavailableView("No Menu Bar Apps", systemImage: "menubar.rectangle",
+                                       description: Text("No apps have menu bar icons right now."))
+                    .frame(maxWidth: .infinity)
             }
         } else {
             ForEach(MenuSection.allCases) { section in

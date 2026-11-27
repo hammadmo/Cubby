@@ -371,7 +371,8 @@ Depends: S-004
 Acceptance:
 - [snap] No permission: "Cubby needs Accessibility to see menu bar apps." with the S-003 button.
 - [snap] No app icons: "No apps have menu bar icons right now."
-Status: todo
+- Snapshots: settings-apps-noaccess-*.png, settings-apps-empty-*.png. The "engine unavailable" state lives on the chevron (S-005).
+Status: done
 
 ### S-028 Show the version in Settings
 As the user, I see Cubby's version at the bottom of Settings › General.
