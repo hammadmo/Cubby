@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         model.registerShortcuts()
+        model.watchForChanges()
         if model.hasAccess {
             Task { await model.refresh() }
         } else {

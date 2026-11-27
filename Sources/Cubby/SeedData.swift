@@ -24,7 +24,7 @@ enum SeedData {
         AppRule(bundleID: "com.example.weather", name: "Weather Strip", section: .shown),
         AppRule(bundleID: "com.example.vpn", name: "Tunnel VPN", section: .shown),
         AppRule(bundleID: "com.example.battery", name: "Battery Limiter", section: .shown),
-        AppRule(bundleID: "com.example.stats", name: "Stats", section: .hidden),
+        AppRule(bundleID: "com.example.stats", name: "Stats", section: .hidden, showWhenChanged: true),
         AppRule(bundleID: "com.example.clipboard", name: "Clipboard History", section: .hidden),
         AppRule(bundleID: "com.example.longname", name: "A Menu Bar App With a Very Long Name That Truncates", section: .hidden),
         AppRule(bundleID: "com.example.drive", name: "Cloud Drive", section: .alwaysHidden),

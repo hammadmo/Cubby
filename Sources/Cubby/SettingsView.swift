@@ -103,11 +103,27 @@ struct AppRow: View {
 
     var body: some View {
         if let bundle = app.bundleID {
-            Picker(selection: Binding(
-                get: { model.state.section(of: bundle) ?? model.state.newAppsGoTo },
-                set: { section in Task { await model.setSection(section, for: app) } }
-            )) {
-                ForEach(MenuSection.allCases) { Text($0.title).tag($0) }
+            LabeledContent {
+                HStack(spacing: Space.md) {
+                    if model.state.section(of: bundle) == .hidden {
+                        Toggle("Show When It Changes", isOn: Binding(
+                            get: { model.state.rules[bundle]?.showWhenChanged ?? false },
+                            set: { model.setShowWhenChanged($0, for: app) }
+                        ))
+                        .toggleStyle(.checkbox)
+                        .controlSize(.small)
+                        .help("Works for icons that show text, like counts or status. Icons that only change their picture can't be detected.")
+                    }
+                    Picker("Section", selection: Binding(
+                        get: { model.state.section(of: bundle) ?? model.state.newAppsGoTo },
+                        set: { section in Task { await model.setSection(section, for: app) } }
+                    )) {
+                        ForEach(MenuSection.allCases) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel(app.name)
+                }
             } label: {
                 label
             }

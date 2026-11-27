@@ -21,11 +21,25 @@ public struct AppRule: Codable, Equatable, Sendable {
     public var bundleID: String
     public var name: String
     public var section: MenuSection
+    /// Show this Hidden app for a few seconds when its icon text changes.
+    public var showWhenChanged: Bool
 
-    public init(bundleID: String, name: String, section: MenuSection) {
+    public init(bundleID: String, name: String, section: MenuSection, showWhenChanged: Bool = false) {
         self.bundleID = bundleID
         self.name = name
         self.section = section
+        self.showWhenChanged = showWhenChanged
+    }
+
+    private enum CodingKeys: String, CodingKey { case bundleID, name, section, showWhenChanged }
+
+    /// showWhenChanged is optional, so rules from an older Cubby still load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        name = try c.decode(String.self, forKey: .name)
+        section = try c.decode(MenuSection.self, forKey: .section)
+        showWhenChanged = try c.decodeIfPresent(Bool.self, forKey: .showWhenChanged) ?? false
     }
 }
 

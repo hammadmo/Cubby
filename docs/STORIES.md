@@ -328,10 +328,16 @@ Screens: settings-apps
 Depends: S-007
 Acceptance:
 - [snap] Rows for Hidden apps have a "Show When It Changes" checkbox.
-- [unit] The detector compares AX title and description per icon. A change shows the app for 5 seconds, then the app gets a 60-second cooldown.
+- [unit] The detector compares AX title and description per icon, read every 2 seconds while apps are hidden, only for checked apps. A change shows the app for 5 seconds, then the app gets a 60-second cooldown.
 - [self] A fake icon with a changing description is shown once, then held off by the cooldown.
 - [snap] Hover help: "Works for icons that show text, like counts or status. Icons that only change their picture can't be detected."
-Status: todo
+- Note 2026-11-27: some apps drop their icons from Accessibility while hidden (seen in M3); for those, nothing can be read and they never show. Stats Meter keeps its icons and works.
+UX:
+- Flow: Settings › Apps → a Hidden app's "Show When It Changes" checkbox → when its icon text changes, the app shows in the menu bar for 5 seconds. Way back: uncheck it.
+- Surface: an inline checkbox in the row (it changes one value).
+- Words: "Show When It Changes"; hover help as in the acceptance lines.
+- Access: a standard checkbox; VoiceOver reads its title.
+Status: done
 
 ### S-025 Tighten icon spacing
 As the user, I pick an icon spacing and Cubby offers to relaunch the apps it affects.

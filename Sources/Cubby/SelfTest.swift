@@ -26,6 +26,7 @@ enum SelfTest {
             await runBar(model: model, fake: fake, bar: bar)
             await runKeyboard(model: model, bar: bar)
             runSystem(model: model)
+            await runChanges(model: model, fake: fake)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -318,6 +319,36 @@ enum SelfTest {
         check("S-023 a refusal says so", model.loginError == "Unable to change Open at login.")
         model.loginError = nil
         model.loginState = .off
+    }
+
+    private static func runChanges(model: AppModel, fake: FakeVisibility) async {
+        // S-024
+        model.useSampleApps(SeedData.icons, rules: SeedData.rules)
+        await model.refresh()
+        await model.setMode(.hiding)
+        var text = "CPU 10%"
+        var clock = Date(timeIntervalSince1970: 1_000)
+        model.iconTexts = { _ in [text] }
+        model.now = { clock }
+        model.revealFor = .milliseconds(50)
+        await model.checkForChanges()
+        check("S-024 the first look only sets a baseline", fake.lastActivated?.contains("com.example.stats") == false)
+        text = "CPU 90%"
+        clock.addTimeInterval(2)
+        var shownDuring = false
+        let watcher = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(20))
+            shownDuring = fake.lastActivated?.contains("com.example.stats") == true
+        }
+        await model.checkForChanges()
+        await watcher.value
+        check("S-024 a text change shows the app for a moment", shownDuring)
+        check("S-024 then it hides again", fake.lastActivated?.contains("com.example.stats") == false)
+        text = "CPU 50%"
+        clock.addTimeInterval(10)
+        let before = fake.log.count
+        await model.checkForChanges()
+        check("S-024 the cooldown holds off the next change", fake.log.count == before)
     }
 
     /// Holds a real allow-list of every running app (so nothing visibly hides), then releases it.

@@ -202,6 +202,7 @@ final class AppModel {
         }
         undo.setActionName("Move to \(section.title)")
         save()
+        watchForChanges()
         await apply()
     }
 
@@ -249,6 +250,66 @@ final class AppModel {
             // Wait for the menu or popover to close, then 1 more second.
             repeat { try? await Task.sleep(for: hideAgainUnit) } while isMenuBarBusy()
         }
+        await apply()
+    }
+
+    // MARK: Show When It Changes
+
+    @ObservationIgnored var iconTexts: (String) async -> [String] = { await MenuBarScanner.texts(ofBundle: $0) }
+    @ObservationIgnored var now: () -> Date = { .now }
+    /// How often Cubby reads the watched apps' icon text, and how long a changed app shows.
+    @ObservationIgnored var watchEvery: Duration = .seconds(2)
+    @ObservationIgnored var revealFor: Duration = .seconds(5)
+    @ObservationIgnored private var detector = ChangeDetector()
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
+    /// The app shown because its icon changed, if any.
+    private(set) var revealing: String?
+
+    func setShowWhenChanged(_ on: Bool, for app: MenuBarApp) {
+        guard let bundle = app.bundleID, state.rules[bundle] != nil else { return }
+        state.rules[bundle]?.showWhenChanged = on
+        if !on { detector.forget(bundle) }
+        save()
+        watchForChanges()
+    }
+
+    /// Reads the watched apps' icon text every couple of seconds while apps are
+    /// hidden. Only Hidden apps with Show When It Changes on are read.
+    func watchForChanges() {
+        let watched = state.rules.values.contains { $0.showWhenChanged && $0.section == .hidden }
+        guard watched else { watchTask?.cancel(); watchTask = nil; return }
+        guard watchTask == nil else { return }
+        watchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.checkForChanges()
+                try? await Task.sleep(for: self?.watchEvery ?? .seconds(2))
+            }
+        }
+    }
+
+    func checkForChanges() async {
+        guard state.mode == .hiding, pressing == nil, revealing == nil else { return }
+        let running = running()
+        for rule in state.rules.values where rule.showWhenChanged && rule.section == .hidden && running.contains(rule.bundleID) {
+            let texts = await iconTexts(rule.bundleID)
+            guard !texts.isEmpty else { continue }
+            if detector.observe(rule.bundleID, texts: texts, now: now()) {
+                log.notice("changed: \(rule.bundleID, privacy: .public)")
+                await reveal(rule.bundleID)
+                return
+            }
+        }
+    }
+
+    /// Shows one Hidden app in the menu bar for a few seconds, then hides it again.
+    func reveal(_ bundle: String) async {
+        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
+        guard let list = AllowList.adding(bundle, to: current) else { return }
+        revealing = bundle
+        status = await hider.apply(list)
+        onChange?()
+        try? await Task.sleep(for: revealFor)
+        revealing = nil
         await apply()
     }
 

@@ -107,6 +107,20 @@ extension MenuBarScanner {
         }.value
     }
 
+    /// The title and description of each of an app's icons, for Show When It Changes.
+    static func texts(ofBundle bundle: String) async -> [String] {
+        guard let pid = pid(of: bundle) else { return [] }
+        return await Task.detached(priority: .utility) {
+            children(of: pid).map { child in
+                [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { attribute -> String? in
+                    var value: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(child, attribute as CFString, &value) == .success else { return nil }
+                    return value as? String
+                }.joined(separator: " | ")
+            }
+        }.value
+    }
+
     private static func pid(of bundle: String) -> pid_t? {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier
     }
