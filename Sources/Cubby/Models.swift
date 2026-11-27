@@ -61,21 +61,48 @@ final class AppModel {
     /// A click: hide when showing, show when hiding. Option-click shows everything.
     /// Showing starts the Hide again after timer.
     func toggle(showAll: Bool = false) async {
-        if showAll {
-            state.mode = .showingAll
-        } else {
-            state.mode = state.mode == .hiding ? .showing : .hiding
-        }
-        save()
-        await apply()
+        await setMode(showAll ? .showingAll : (state.mode == .hiding ? .showing : .hiding))
         scheduleHideAgain()
     }
 
     func setMode(_ mode: BarMode) async {
-        if mode == .hiding { hideAgainTask?.cancel() }
+        if mode == .hiding {
+            hideAgainTask?.cancel()
+            // Positions are only true while icons are showing: read drags first.
+            if state.mode != .hiding { await readDrags() }
+        }
         state.mode = mode
         save()
         await apply()
+    }
+
+    /// Drag-to-section: an app the user ⌘-dragged right of the chevron becomes
+    /// Shown, one dragged left becomes Hidden. Only a change of side counts.
+    func readDrags() async {
+        guard hasAccess else { return }
+        let icons = await scan()
+        guard let chevronX = icons.first(where: { $0.bundleID == me })?.x else {
+            log.notice("drags: chevron position unknown")
+            return
+        }
+        let now = DragSections.sides(of: icons, chevronX: chevronX, me: me)
+        let visible = visibleBundles()
+        let moves = DragSections.moves(from: state.sides, to: now, visible: visible, rules: state.rules)
+        for (bundle, section) in moves {
+            let name = state.rules[bundle]?.name ?? icons.first { $0.bundleID == bundle }?.appName ?? bundle
+            state.rules[bundle] = AppRule(bundleID: bundle, name: name, section: section)
+            log.notice("drags: \(bundle, privacy: .public) -> \(section.rawValue, privacy: .public)")
+        }
+        for (bundle, side) in now where visible.contains(bundle) { state.sides[bundle] = side }
+    }
+
+    /// Apps whose icons are drawn now, so their positions are true.
+    private func visibleBundles() -> Set<String> {
+        let running = running()
+        guard case .holding(let allowed) = status else { return running }
+        // While a list is held, apps outside /Applications hide although allowed.
+        let hiddenAnyway = Set(apps.filter { !$0.canStayShown }.compactMap(\.bundleID))
+        return Set(allowed).intersection(running).subtracting(hiddenAnyway)
     }
 
     /// After the chosen delay, hides again. While the menu bar is busy (pointer

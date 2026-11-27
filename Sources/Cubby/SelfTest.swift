@@ -151,6 +151,37 @@ enum SelfTest {
         model.setShowAllOnCapture(true)
         model.setHideAgainAfter(10)
 
+        // S-029
+        func layout(_ positions: [String: Double]) -> [MenuBarIcon] {
+            SeedData.icons.map { icon in
+                var copy = icon
+                copy.x = icon.bundleID.flatMap { positions[$0] } ?? 50
+                return copy
+            } + [MenuBarIcon(bundleID: me, appName: "Cubby", pid: getpid(), x: 500)]
+        }
+        model.hideAgainUnit = .seconds(60)
+        await model.setMode(.showing)
+        model.scan = { layout(["com.example.weather": 700, "com.example.stats": 300]) }
+        await model.setMode(.hiding)
+        check("S-029 the first look only records sides", model.state.section(of: "com.example.stats") == .hidden
+              && model.state.sides["com.example.stats"] == .left)
+        await model.setMode(.showing)
+        model.scan = { layout(["com.example.weather": 700, "com.example.stats": 800]) }
+        await model.setMode(.hiding)
+        check("S-029 dragging right of the chevron makes an app Shown", model.state.section(of: "com.example.stats") == .shown)
+        check("S-029 and it stays out of the hide list", fake.lastActivated?.contains("com.example.stats") == true)
+        await model.setMode(.showing)
+        model.scan = { layout(["com.example.weather": 100, "com.example.stats": 800]) }
+        await model.setMode(.hiding)
+        check("S-029 dragging left of the chevron makes an app Hidden", model.state.section(of: "com.example.weather") == .hidden)
+        if let weather = model.apps.first(where: { $0.bundleID == "com.example.weather" }) {
+            await model.setSection(.shown, for: weather)
+        }
+        await model.setMode(.showing)
+        await model.setMode(.hiding)
+        check("S-029 a section picked in Settings wins over where the icon sits", model.state.section(of: "com.example.weather") == .shown)
+        if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) { await model.setSection(.hidden, for: stats) }
+
         // S-010
         model.prepareToQuit()
         check("S-010 quitting lets go of the list", fake.live == 0 && model.status == .idle)

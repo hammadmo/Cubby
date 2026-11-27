@@ -7,12 +7,15 @@ public struct MenuBarIcon: Equatable, Sendable {
     public var pid: Int32
     /// Where the app runs from. macOS hides apps outside /Applications whenever Cubby hides.
     public var appPath: String?
+    /// The icon's left edge in screen points, from Accessibility. Stale for icons macOS is hiding.
+    public var x: Double?
 
-    public init(bundleID: String?, appName: String, pid: Int32, appPath: String? = nil) {
+    public init(bundleID: String?, appName: String, pid: Int32, appPath: String? = nil, x: Double? = nil) {
         self.bundleID = bundleID
         self.appName = appName
         self.pid = pid
         self.appPath = appPath
+        self.x = x
     }
 }
 

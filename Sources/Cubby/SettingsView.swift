@@ -87,7 +87,7 @@ struct AppsSettings: View {
             Section {
                 EmptyView()
             } footer: {
-                Text("macOS keeps its own icons visible, like the clock, Wi-Fi, and Control Center.")
+                Text("You can also ⌘-drag an icon past the chevron while apps are showing: right is Shown, left is Hidden. macOS keeps its own icons visible, like the clock, Wi-Fi, and Control Center.")
                     .foregroundStyle(.secondary)
             }
         }

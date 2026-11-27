@@ -43,8 +43,15 @@ enum MenuBarScanner {
             var children: CFTypeRef?
             guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success,
                   let list = children as? [AXUIElement] else { continue }
-            for _ in list {
-                result.append(MenuBarIcon(bundleID: app.bundleID, appName: app.name, pid: app.pid, appPath: app.path))
+            for child in list {
+                var x: Double?
+                var position: CFTypeRef?
+                if AXUIElementCopyAttributeValue(child, kAXPositionAttribute as CFString, &position) == .success,
+                   let position, CFGetTypeID(position) == AXValueGetTypeID() {
+                    var point = CGPoint.zero
+                    if AXValueGetValue(position as! AXValue, .cgPoint, &point) { x = point.x }
+                }
+                result.append(MenuBarIcon(bundleID: app.bundleID, appName: app.name, pid: app.pid, appPath: app.path, x: x))
             }
         }
         return result

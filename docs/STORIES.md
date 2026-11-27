@@ -212,6 +212,22 @@ Acceptance:
 - Result 2026-11-27: the order is kept. Dragging an icon past the chevron does not change its section; sections come only from Settings.
 Status: done
 
+### S-029 Set a section by dragging past the chevron
+As the user, while apps are showing I ⌘-drag an app's icon to the right of the chevron to make it Shown, or to the left to make it Hidden. Cubby picks it up the next time it hides.
+Depends: S-006, S-014
+Acceptance:
+- [unit] An app is right of the chevron if any of its icons is (macOS hides per app).
+- [unit] Only a change of side since Cubby last looked counts, so a section picked in Settings isn't overridden by where the icon sits.
+- [unit] Only icons that are drawn count: Always Hidden apps while showing, and apps outside /Applications while a list is held, report stale positions.
+- [self] Dragging Stats right makes it Shown; dragging Weather left makes it Hidden; a later Settings change wins.
+- [manual] On this Mac, ⌘-drag an app in /Applications past the chevron and click the chevron: its section follows. Result 2026-11-27: Tailscale dragged left became Hidden. Stats Meter showed the limits: it was already right of the chevron at the first look, and it runs from a build folder, so it hides anyway.
+UX:
+- Flow: show apps → ⌘-drag an icon past the chevron → click the chevron (or wait for Hide again after) → the app has its new section. Way back: drag it back, or pick the section in Settings (⌘Z there).
+- Surface: the real menu bar (no Cubby UI).
+- States: the first hide after an update only records where icons sit.
+- Words: Settings › Apps footer adds "You can also ⌘-drag an icon past the chevron while apps are showing."
+Status: done
+
 ## M3 Cubby bar
 
 ### S-015 Open the Cubby bar from the chevron menu

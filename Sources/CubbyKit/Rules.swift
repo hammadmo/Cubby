@@ -49,13 +49,15 @@ public struct CubbyState: Codable, Equatable, Sendable {
     public var hideAgainAfter: Int = 10
     /// Show every app once when the microphone or camera turns on, so macOS's capsule appears.
     public var showAllOnCapture: Bool = true
+    /// Which side of the chevron each app sat on when Cubby last looked (drag-to-section).
+    public var sides: [String: IconSide] = [:]
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -66,6 +68,7 @@ public struct CubbyState: Codable, Equatable, Sendable {
         mode = try c.decodeIfPresent(BarMode.self, forKey: .mode) ?? .showing
         hideAgainAfter = try c.decodeIfPresent(Int.self, forKey: .hideAgainAfter) ?? 10
         showAllOnCapture = try c.decodeIfPresent(Bool.self, forKey: .showAllOnCapture) ?? true
+        sides = try c.decodeIfPresent([String: IconSide].self, forKey: .sides) ?? [:]
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }
