@@ -1,0 +1,364 @@
+# Cubby stories
+
+From docs/BRIEF.md and docs/research/menu-bar-hiding.md. macOS 27 or later. Revised 2026-11-27 after a Fable review and probes 5–6.
+Check tags: `[snap]` snapshot, `[unit]` unit test, `[self]` self-test, `[manual]` a person must try it.
+
+How the engine works, and what every story assumes:
+- Cubby gives macOS a list of apps to keep visible, and macOS hides every other app.
+- An app missing from that list is hidden, so every app Cubby doesn't mean to hide must be on it.
+- Hiding works per app.
+- Apple's own icons always stay visible.
+
+Snapshot pages (no reference app):
+- `wrong-folder`: the "Cubby must be in Applications" alert
+- `chevron-menu`: the chevron's right-click menu
+- `permission`: the Allow Accessibility window
+- `settings-apps`: the Settings › Apps page
+- `settings-general`: the Settings › General page
+- `cubby-bar`: the Cubby bar panel
+
+Seed data for snapshot mode:
+- Eight fake apps with names and SF Symbol icons.
+- Three of them are Shown, three Hidden, and two Always Hidden.
+- One app is not running.
+- One app has no bundle id.
+- One app has three icons.
+- One Hidden app has Show When It Changes on.
+
+The user sets sections in S-007 and Show When It Changes in S-024. Running state, icon counts, and missing bundle ids come from real apps.
+
+## M1 Core loop: hide and show apps
+
+### S-001 Refuse to run outside an Applications folder
+As the user, I open Cubby from Downloads or a build folder and it tells me to move it, because macOS ignores the allow-list for apps elsewhere.
+Screens: wrong-folder
+Acceptance:
+- [unit] `isInApplicationsFolder` is true for `/Applications/…` and `~/Applications/…`, and false for `~/Downloads/…` and `.build/…`.
+- [snap] Alert "Cubby Must Be in Applications" with the buttons "Show in Finder" (default) and "Quit".
+- [manual] `build.sh` signs with the Apple Development identity and installs to `~/Applications`. The Accessibility grant survives a rebuild (as it did for CubbyProbe).
+UX:
+- Flow: launch from outside Applications → alert → "Show in Finder" reveals Cubby.app and quits; "Quit" quits. Way back: Escape is Quit.
+- Surface: an alert, because Cubby can't work until the user acts.
+- Words: title "Cubby Must Be in Applications"; body "macOS only hides icons for apps in an Applications folder. Move Cubby there, then open it again."
+- Access: Return is Show in Finder and Escape is Quit.
+Status: todo
+
+### S-002 See the chevron and its menu
+As the user, I launch Cubby and its chevron appears in the menu bar. Right-clicking it gives me Settings and Quit.
+Screens: chevron-menu
+Depends: S-001
+Acceptance:
+- [self] The chevron is in the menu bar within 1 second of launch.
+- [snap] Right-click menu: "Settings…" ⌘,, a separator, "Quit Cubby" ⌘Q. Later stories add items above the separator.
+- [manual] Right-click and Control-click both open the menu.
+UX:
+- Flow: launch → the chevron appears → right-click → choose an item. Way back: Escape closes the menu.
+- Surface: a menu (a few commands on one control).
+- Words: "Settings…", "Quit Cubby"; chevron hover help "Cubby".
+- Access: a standard `NSMenu`; the chevron's VoiceOver label is "Cubby".
+Status: todo
+
+### S-003 Grant Accessibility
+As the user, I open Cubby for the first time and it asks for Accessibility with a plain reason and a button that opens the right System Settings pane.
+Screens: permission
+Depends: S-002
+Acceptance:
+- [snap] The window explains why and has one button, "Open Accessibility Settings".
+- [self] The window closes by itself within 2 seconds of permission being granted, with no relaunch.
+- [manual] Without permission, clicking the chevron reopens the window, and the chevron menu shows "Allow Accessibility…" first.
+UX:
+- Flow: first launch, or a chevron click without permission → window → the button opens Privacy & Security › Accessibility → the user turns on Cubby → the window closes. Way back: the close button or Escape.
+- Surface: a small window, because the user switches to System Settings and back.
+- States: after the click, "Waiting for permission…" with a small spinner. Once granted, the window closes.
+- Words: title "Allow Accessibility"; body "Cubby reads which apps have menu bar icons and opens their menus. It never moves your pointer or records your screen."
+- Access: Return presses the button; VoiceOver reads the title, body, then the button.
+Status: todo
+
+### S-004 See every app with a menu bar icon
+As the user, I choose Settings… and see every app that has a menu bar icon, grouped by section.
+Screens: settings-apps
+Depends: S-003
+Acceptance:
+- [unit] The inventory groups AX extras by bundle id, skips Cubby itself, and keeps apps with no bundle id as their own rows.
+- [snap] Each row shows the app icon, its name, "3 icons" when there are several, and its section. Rows sit under the headers Shown, Hidden, and Always Hidden.
+- [snap] A dimmed row reads "Not running" for a remembered app that has quit.
+- [snap] A row with no bundle id reads "Can't be hidden" and has no section menu.
+- [snap] Footer: "macOS keeps its own icons visible, like the clock, Wi-Fi, and Control Center."
+UX:
+- Flow: chevron menu "Settings…" or ⌘, → the Settings window opens on Apps. Way back: ⌘W.
+- Surface: a Settings window page (a place people come back to) built as a grouped `Form`.
+- States: too much: long names truncate, with the full name as hover help, and 50 rows scroll smoothly. Empty and no-permission states are in S-027.
+- Words: page "Apps"; headers "Shown", "Hidden", "Always Hidden"; "Not running"; "Can't be hidden".
+- Access: VoiceOver reads "Tailscale, Hidden"; a section is never shown by color alone.
+Status: todo
+
+### S-005 Hide the Hidden apps with the chevron
+As the user, I click the chevron and every Hidden and Always Hidden app leaves the menu bar. Every other app stays, including ones Cubby has never seen.
+Depends: S-004
+Acceptance:
+- [unit] The allow-list when hiding is: Cubby, plus Shown apps, plus every running app with no rule, plus system items 0–63.
+- [unit] `MenuBarEngine` is a protocol with a real `NativeVisibilityEngine` (Obj-C shim) and a fake engine for tests.
+- [unit] Swapping lists activates the new assertion before invalidating the old one, so the icons don't flicker.
+- [self] After hiding, `activate` reports success, and the AX frames of hidden apps change within 300 ms.
+- [self] If the framework is unavailable (`MBAvailable` is false) or `activate` fails, nothing is hidden, the chevron shows a warning badge, and its menu says why.
+- [manual] While apps are hidden, clicking the clock still opens Notification Center (verified on 27.2.1).
+UX:
+- Flow: click the chevron, or "Hide Hidden Apps" in its menu → the apps leave → the chevron flips to point left. Way back: click again (S-006).
+- Surface: inline, on the chevron.
+- States: when the engine is unavailable, the menu reads "Unable to hide apps on this version of macOS". When no app is Hidden, the hover help reads "No apps are in Hidden. Choose some in Settings."
+- Words: hover help and menu item "Hide Hidden Apps" / "Show Hidden Apps" (the current action).
+- Access: VoiceOver value "Hidden apps hidden" / "Hidden apps showing"; Reduce Motion skips the flip.
+Status: todo
+
+### S-006 Show the Hidden apps again
+As the user, I click the chevron again and the Hidden apps come back, while Always Hidden apps stay hidden.
+Depends: S-005
+Acceptance:
+- [unit] When showing, the allow-list is the hiding list plus the Hidden apps.
+- [self] After showing, a Hidden app's AX frame is on screen within 300 ms.
+- [manual] Option-click shows the Always Hidden apps too, until the next hide.
+UX:
+- Flow: click the chevron, or "Show Hidden Apps" → the apps return → the chevron points right. Option-click also shows Always Hidden apps. Way back: click again.
+- Surface: inline, on the chevron.
+- Words: hover help "Show Hidden Apps (Option-click to include Always Hidden)".
+- Access: the same VoiceOver value as S-005.
+Status: todo
+
+### S-007 Pick an app's section
+As the user, I change an app's section in Settings › Apps, and the menu bar follows at once.
+Screens: settings-apps
+Depends: S-005, S-006
+Acceptance:
+- [snap] Each row has a section menu with Shown, Hidden, and Always Hidden.
+- [self] Changing the menu moves the row under its new header and re-applies the allow-list within 300 ms.
+- [self] ⌘Z undoes the last section change.
+UX:
+- Flow: Settings › Apps → pick a section in a row → the row moves, and the menu bar updates. Way back: ⌘Z, or pick the old section.
+- Surface: inline menu in the row (changes one value).
+- Words: undo "Undo Move to Hidden".
+- Access: Tab moves between the row menus; VoiceOver reads "Tailscale, Hidden, pop-up button".
+Status: todo
+
+### S-008 Place a newly launched app
+As the user, I launch an app that adds a menu bar icon. It goes to the section I chose for new apps, and it never vanishes by surprise.
+Screens: settings-general
+Depends: S-005
+Acceptance:
+- [snap] Settings › General has "New apps go to" with Shown (default) or Hidden.
+- [unit] An app with no rule gets that section and is saved as a rule.
+- [self] An app launched while apps are hidden is placed within 2 seconds. When "New apps go to" is Shown, its icon appears and other icons don't flicker.
+UX:
+- Flow: Settings › General → "New apps go to" menu. Way back: pick the other value.
+- Surface: inline menu in a Settings page.
+- Words: "New apps go to", "Shown", "Hidden".
+- Access: a standard `Picker`.
+Status: todo
+
+### S-009 Remember sections after a restart
+As the user, I quit Cubby or restart my Mac and every app keeps its section, and the chevron comes back the way I left it.
+Depends: S-007
+Acceptance:
+- [unit] `AppRule`s round-trip through `UserDefaults`.
+- [self] On launch, Cubby restores the last chevron state within 1 second.
+Status: todo
+
+### S-010 Bring every icon back when Cubby quits
+As the user, I quit Cubby, or it crashes, and every hidden icon comes back.
+Depends: S-005
+Acceptance:
+- [self] "Quit Cubby" invalidates the assertion before exiting.
+- [manual] Force-quitting Cubby in Activity Monitor brings every icon back.
+Status: todo
+
+## M2 Organize and stay safe
+
+### S-011 Keep apps hidden after sleep and display changes
+As the user, I wake my Mac or plug in a display, and hidden apps are still hidden.
+Depends: S-005
+Acceptance:
+- [unit] On wake and screen-change notifications, Cubby re-applies the current list.
+- [manual] After sleep and wake, and after connecting a display, hidden apps are still hidden.
+Status: todo
+
+### S-012 Hide again after a delay
+As the user, I show the Hidden apps and Cubby hides them again after a delay I choose, but not while I'm using the menu bar.
+Screens: settings-general
+Depends: S-006
+Acceptance:
+- [snap] Settings › General has "Hide again after" with Never, 5, 10, 30, and 60 seconds. The default is 10.
+- [unit] With the fake engine, the timer restarts while "menu open" or "pointer in menu bar" is reported.
+- [manual] The bar doesn't hide under an open menu or popover, or while the pointer is in the menu bar.
+Status: todo
+
+### S-013 Show the mic and camera indicator
+As the user, an app starts using my microphone or camera while apps are hidden, and Cubby shows all apps once so the indicator appears.
+Screens: settings-general
+Depends: S-005
+Acceptance:
+- [manual] Probe 6 showed that hiding removes the mic capsule on 27.2.1, leaving only the dot.
+- [snap] Settings › General has "Show all apps when the microphone or camera turns on", on by default.
+- [unit] Input-device and camera "running somewhere" changes (CoreAudio, CoreMediaIO) trigger one show. Hiding again while capture continues stays hidden.
+- [manual] Recording in Voice Memos while hidden shows the capsule.
+Status: todo
+
+### S-014 Keep the ⌘-drag order through hide and show
+As the user, I ⌘-drag icons to reorder them, and the order stays after Cubby hides and shows apps.
+Depends: S-006
+Acceptance:
+- [manual] Reorder two icons, then hide and show three times; the order is unchanged.
+- [manual] If the order resets, record it in the research file and move this to Dropped with the reason.
+Status: todo
+
+## M3 Cubby bar
+
+### S-015 Open the Cubby bar from the chevron menu
+As the user, I choose "Open Cubby Bar" and a glass strip under the menu bar shows my hidden apps.
+Screens: cubby-bar
+Depends: S-005
+Acceptance:
+- [snap] The chevron menu gains "Open Cubby Bar".
+- [snap] A glass strip (`NSGlassEffectView`) under the chevron shows Hidden apps, a divider, then Always Hidden apps. Each app icon is 18 pt, with its name as hover help.
+- [unit] The panel is non-activating, at level `.mainMenu + 1`, and joins all Spaces.
+Status: todo
+
+### S-016 Open the Cubby bar by clicking the chevron
+As the user, I choose that a chevron click opens the Cubby bar instead of showing apps in the menu bar.
+Screens: settings-general
+Depends: S-015
+Acceptance:
+- [snap] Settings › General has "Clicking the chevron" with "Shows hidden apps in the menu bar" and "Opens the Cubby bar". The default on a notched Mac is the Cubby bar.
+- [self] With the Cubby bar option, a click opens the bar and leaves the allow-list unchanged.
+Status: todo
+
+### S-017 Open an app's real menu from the Cubby bar
+As the user, I click an app in the Cubby bar and its real menu opens, without the pointer moving.
+Depends: S-015
+Acceptance:
+- [unit] While the press happens, the allow-list is Cubby plus that app only, so its icon isn't pushed behind the notch.
+- [self] The app's AX extra is found within 500 ms. AXPress runs off the main thread, and a `-25204` result counts as success.
+- [manual] Tailscale's menu opens under its icon. A popover app (Proton VPN) stays open until dismissed.
+- [manual] The previous list returns 1 second after the menu or popover closes.
+- [manual] For an app with several icons, a click opens a small menu that names each icon.
+Status: todo
+
+### S-018 Close the Cubby bar
+As the user, the Cubby bar closes when I press Escape, click elsewhere, or open an app from it.
+Depends: S-015
+Acceptance:
+- [self] Escape closes the bar, and so does a click outside it.
+- [manual] No bar is left behind after switching Spaces or full-screen apps.
+Status: todo
+
+### S-019 Change an app's section from the Cubby bar
+As the user, I right-click an app in the Cubby bar and move it to another section.
+Depends: S-015, S-007
+Acceptance:
+- [snap] The context menu has Shown, Hidden, and Always Hidden, a checkmark on the current one, and "Settings…".
+- [unit] Choosing a section updates the `AppRule` and re-applies the list.
+Status: todo
+
+## M4 Speed
+
+### S-020 Show or hide hidden apps with a shortcut
+As the user, I press a shortcut I chose to show or hide Hidden apps from any app.
+Screens: settings-general
+Depends: S-006
+Acceptance:
+- [snap] Settings › General has a shortcut recorder for "Show or hide hidden apps". It is empty by default.
+- [self] When registering the shortcut fails, the recorder shows "Unable to use this shortcut. Try another."
+- [manual] It works while another app is in full screen.
+Status: todo
+
+### S-021 Open the Cubby bar with a shortcut
+As the user, I press a second shortcut to open the Cubby bar.
+Screens: settings-general
+Depends: S-015, S-020
+Acceptance:
+- [snap] A second recorder: "Open Cubby bar".
+- [self] Pressing the shortcut opens the bar with the first app selected.
+Status: todo
+
+### S-022 Move through the Cubby bar with the keyboard
+As the user, I use the arrow keys in the Cubby bar and press Return to open an app.
+Depends: S-017, S-021
+Acceptance:
+- [snap] A focus ring shows on the selected app.
+- [self] Left and Right move the selection, Return opens the app, and Escape closes the bar.
+Status: todo
+
+## M5 System
+
+### S-023 Open at login
+As the user, I turn on "Open at login" and Cubby restores my sections after a restart.
+Screens: settings-general
+Depends: S-009
+Acceptance:
+- [snap] Settings › General has an "Open at login" toggle that reflects `SMAppService.mainApp.status`.
+- [manual] After a restart, Hidden apps are hidden within 5 seconds of login.
+Status: todo
+
+### S-024 Show a hidden app when its icon changes
+As the user, I turn on Show When It Changes for an app, and when its icon text changes Cubby shows it in the menu bar for a few seconds.
+Screens: settings-apps
+Depends: S-007
+Acceptance:
+- [snap] Rows for Hidden apps have a "Show When It Changes" checkbox.
+- [unit] The detector compares AX title and description per icon. A change shows the app for 5 seconds, then the app gets a 60-second cooldown.
+- [self] A fake icon with a changing description is shown once, then held off by the cooldown.
+- [snap] Hover help: "Works for icons that show text, like counts or status. Icons that only change their picture can't be detected."
+Status: todo
+
+### S-025 Tighten icon spacing
+As the user, I pick an icon spacing and Cubby offers to relaunch the apps it affects.
+Screens: settings-general
+Depends: S-004
+Acceptance:
+- [snap] Settings › General has "Icon spacing" with Default, Compact, and Tight.
+- [unit] Default deletes `NSStatusItemSpacing` and `NSStatusItemSelectionPadding`. Compact and Tight write the values chosen in the manual check below.
+- [manual] Pick the Compact and Tight values on this Mac. Probe 3 only tested 2, which shrank an icon from 38 to 24 pt.
+- [snap] After a change, a sheet lists the running apps with icons and a "Relaunch Apps" button.
+Status: todo
+
+## M6 Polish
+
+### S-026 App icon
+As the user, I see a Liquid Glass Cubby icon in Finder, Spotlight, and Settings.
+Acceptance:
+- [snap] An Icon Composer file at `Icon/AppIcon.icon`, checked in light, dark, and tinted looks.
+Status: todo
+
+### S-027 Empty states in Settings › Apps
+As the user, I see a clear message when Cubby has nothing to list.
+Screens: settings-apps
+Depends: S-004
+Acceptance:
+- [snap] No permission: "Cubby needs Accessibility to see menu bar apps." with the S-003 button.
+- [snap] No app icons: "No apps have menu bar icons right now."
+Status: todo
+
+### S-028 Show the version in Settings
+As the user, I see Cubby's version at the bottom of Settings › General.
+Screens: settings-general
+Acceptance:
+- [snap] The footer reads "Cubby 1.0 (build)".
+Status: todo
+
+## Later
+- Show or hide individual icons within one app (macOS 27 hides per app)
+- Search palette for menu bar apps
+- Profiles and triggers (per Wi-Fi, Focus, display)
+- Reveal on hover or scroll over the menu bar
+- Show When It Changes by comparing images (needs Screen Recording)
+- Replace or work alongside macOS 27's own "Show Hidden Menu Bar Items" button
+- iCloud sync of settings
+- macOS 26 engine (spacer + window list)
+
+## Dropped
+- Clock workaround: the clock opens Notification Center while apps are hidden on 27.2.1 (probe 5); S-005 keeps a manual check
+- "Move and Relaunch": one user can drag the app themselves
+- Accounts, licensing, and upgrade prompts: a personal app
+- Telemetry and crash reporting services: no network at all
+- Menu bar styling (tint, borders, shapes): not a goal
+- A drag layout editor: ⌘-drag in the real bar already sets the order (S-014)
+- Moving icons with synthesized mouse drags: the top complaint about Bartender, and fragile
+- Mac App Store build: needs a private framework and no sandbox
