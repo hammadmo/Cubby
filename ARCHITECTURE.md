@@ -3,6 +3,8 @@
 ## Targets (dependencies point down)
 
 - `Cubby` (app, main actor): AppKit entry point, chevron, Cubby bar, Settings, and system adapters.
+  - `Settings/`: one file per Settings page (Apps, General, Shortcuts), the Relaunch Apps sheet, and the shortcut recorder. `SettingsView.swift` holds only the tabs.
+  - `System/`: adapters for Accessibility, the private framework, Carbon hotkeys, login items, and spacing defaults.
 - `CubbyKit` (pure Swift, unit-tested): rules (`AllowList`, `CubbyState`, `Inventory`, `DragSections`, `ChangeDetector`, `IconSpacing`, `Shortcut`) and `Hider`, which holds at most one list behind `VisibilityBackend`.
 - `MenuBarShim` (Objective-C): the only code that touches macOS 27's private `MenuBarClientCore`; catches exceptions.
 

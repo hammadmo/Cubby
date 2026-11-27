@@ -28,7 +28,7 @@ Benefits: locality (spacing and login changes stay in their own files), `AppMode
 Proof of same behavior: all 71 self-test checks and 31 unit tests pass unchanged in meaning, and the General and relaunch-sheet snapshots are identical.
 Plan: (1) add both types, move the logic, switch callers. One commit.
 
-## Settings pages in their own files  [Worth exploring]
+## Settings pages in their own files  [Worth exploring, done 2026-11-27]
 
 Files: Sources/Cubby/SettingsView.swift (309 lines)
 Signal: changed in 10 commits; it holds four pages and a sheet.
