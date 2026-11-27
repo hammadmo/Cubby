@@ -182,8 +182,8 @@ struct GeneralSettings: View {
     var body: some View {
         content
             .sheet(isPresented: Binding(
-                get: { model.relaunchOffer != nil },
-                set: { if !$0 { model.relaunchOffer = nil } }
+                get: { model.spacing.relaunchOffer != nil },
+                set: { if !$0 { model.spacing.relaunchOffer = nil } }
             )) {
                 RelaunchSheet()
             }
@@ -193,16 +193,16 @@ struct GeneralSettings: View {
     private var content: some View {
         Section {
             Toggle("Open at login", isOn: Binding(
-                get: { model.loginState != .off },
-                set: { model.setOpenAtLogin($0) }
+                get: { model.login.state != .off },
+                set: { model.login.set($0) }
             ))
-            if model.loginState == .needsApproval {
+            if model.login.state == .needsApproval {
                 LabeledContent("Allow Cubby in Login Items to finish.") {
                     Button("Open Login Items Settings") { LoginItem.openSettings() }
                 }
                 .foregroundStyle(.secondary)
             }
-            if let error = model.loginError {
+            if let error = model.login.error {
                 Text(error).foregroundStyle(.red)
             }
         }
@@ -232,8 +232,8 @@ struct GeneralSettings: View {
         }
         Section {
             Picker("Icon spacing", selection: Binding(
-                get: { model.iconSpacing },
-                set: { model.setIconSpacing($0) }
+                get: { model.spacing.current },
+                set: { model.spacing.set($0, apps: model.apps) }
             )) {
                 ForEach(IconSpacing.allCases) { Text($0.title).tag($0) }
             }
@@ -289,16 +289,16 @@ struct RelaunchSheet: View {
             Text("The new spacing applies to each app when it opens again. These apps quit and reopen; an app with unsaved work may ask first.")
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Space.xs) {
-                ForEach(model.relaunchOffer ?? []) { app in
+                ForEach(model.spacing.relaunchOffer ?? []) { app in
                     Label { Text(app.name) } icon: { AppIcon(bundleID: app.bundleID, size: 16) }
                 }
             }
             .padding(.leading, Space.sm)
             HStack {
                 Spacer()
-                Button("Later") { model.relaunchOffer = nil }
+                Button("Later") { model.spacing.relaunchOffer = nil }
                     .keyboardShortcut(.cancelAction)
-                Button("Relaunch Apps") { Task { await model.relaunchOfferedApps() } }
+                Button("Relaunch Apps") { Task { await model.spacing.relaunchOffered() } }
                     .keyboardShortcut(.defaultAction)
             }
         }

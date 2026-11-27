@@ -51,11 +51,11 @@ enum Snapshot {
                 model.settingsTab = .general
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    model.relaunchOffer = model.apps.filter { $0.isRunning && $0.bundleID != nil }
+                    model.spacing.relaunchOffer = model.apps.filter { $0.isRunning && $0.bundleID != nil }
                     try? await Task.sleep(for: .seconds(1))
                     // The sheet is its own window attached to Settings: capture it directly.
                     capture(to: "\(dir)/relaunch-sheet-\(mode).png", window: delegate.settings?.nsWindow?.attachedSheet)
-                    model.relaunchOffer = nil
+                    model.spacing.relaunchOffer = nil
                     try? await Task.sleep(for: .seconds(0.5))
                 }
                 delegate.settings?.close()

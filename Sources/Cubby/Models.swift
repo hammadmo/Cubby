@@ -13,6 +13,10 @@ final class AppModel {
     private(set) var apps: [MenuBarApp] = []
     private(set) var status: HiderStatus = .idle
     var hasAccess: Bool
+    /// Icon spacing and the Relaunch Apps sheet (Settings › General).
+    let spacing = SpacingSettings()
+    /// Open at login (Settings › General).
+    let login = LoginSettings()
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
     var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .apps {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
@@ -311,46 +315,6 @@ final class AppModel {
         try? await Task.sleep(for: revealFor)
         revealing = nil
         await apply()
-    }
-
-    // MARK: Icon spacing
-
-    @ObservationIgnored var writeSpacing: (IconSpacing) -> Void = { SpacingDefaults.write($0) }
-    /// Test runs never read or change the Mac's real spacing.
-    var iconSpacing: IconSpacing = Store.isOverridden ? .standard : SpacingDefaults.current
-    /// Apps to offer a relaunch after a spacing change (the Relaunch Apps sheet).
-    var relaunchOffer: [MenuBarApp]?
-    @ObservationIgnored var relaunch: ([String]) async -> Void = { await AppRelauncher.relaunch($0) }
-
-    func setIconSpacing(_ spacing: IconSpacing) {
-        guard spacing != iconSpacing else { return }
-        iconSpacing = spacing
-        writeSpacing(spacing)
-        let candidates = apps.filter { $0.isRunning && $0.bundleID != nil }
-        relaunchOffer = candidates.isEmpty ? nil : candidates
-    }
-
-    func relaunchOfferedApps() async {
-        guard let offer = relaunchOffer else { return }
-        relaunchOffer = nil
-        await relaunch(offer.compactMap(\.bundleID))
-    }
-
-    // MARK: Open at login
-
-    /// Open at login as macOS reports it. Test runs never touch the real login items.
-    var loginState: LoginItem.State = Store.isOverridden ? .off : LoginItem.state
-    var loginError: String?
-    @ObservationIgnored var setLoginItem: (Bool) -> LoginItem.State? = { LoginItem.set($0) }
-
-    func setOpenAtLogin(_ on: Bool) {
-        loginError = nil
-        if let state = setLoginItem(on) {
-            loginState = state
-        } else {
-            loginError = "Unable to change Open at login."
-            if !Store.isOverridden { loginState = LoginItem.state }
-        }
     }
 
     // MARK: Shortcuts

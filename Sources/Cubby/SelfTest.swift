@@ -309,35 +309,35 @@ enum SelfTest {
     private static func runSystem(model: AppModel) {
         // S-023
         var asked: Bool?
-        model.setLoginItem = { on in asked = on; return on ? .on : .off }
-        model.setOpenAtLogin(true)
-        check("S-023 the toggle asks macOS to open Cubby at login", asked == true && model.loginState == .on)
-        model.setLoginItem = { _ in .needsApproval }
-        model.setOpenAtLogin(true)
-        check("S-023 it shows when macOS wants approval", model.loginState == .needsApproval)
-        model.setLoginItem = { _ in nil }
-        model.setOpenAtLogin(false)
-        check("S-023 a refusal says so", model.loginError == "Unable to change Open at login.")
-        model.loginError = nil
-        model.loginState = .off
+        model.login.setItem = { on in asked = on; return on ? .on : .off }
+        model.login.set(true)
+        check("S-023 the toggle asks macOS to open Cubby at login", asked == true && model.login.state == .on)
+        model.login.setItem = { _ in .needsApproval }
+        model.login.set(true)
+        check("S-023 it shows when macOS wants approval", model.login.state == .needsApproval)
+        model.login.setItem = { _ in nil }
+        model.login.set(false)
+        check("S-023 a refusal says so", model.login.error == "Unable to change Open at login.")
+        model.login.error = nil
+        model.login.state = .off
     }
 
     private static func runSpacing(model: AppModel) async {
         // S-025
         var written: [IconSpacing] = []
         var relaunched: [String] = []
-        model.writeSpacing = { written.append($0) }
-        model.relaunch = { relaunched = $0 }
-        model.setIconSpacing(.compact)
+        model.spacing.write = { written.append($0) }
+        model.spacing.relaunch = { relaunched = $0 }
+        model.spacing.set(.compact, apps: model.apps)
         check("S-025 Compact writes 8 and 6", written.last == .compact && IconSpacing.compact.values! == (8, 6))
         check("S-025 it offers to relaunch running apps with icons",
-              model.relaunchOffer?.contains { $0.bundleID == "com.example.stats" } == true
-              && model.relaunchOffer?.contains { $0.bundleID == "com.example.sync" } == false)
-        await model.relaunchOfferedApps()
-        check("S-025 Relaunch Apps relaunches them", relaunched.contains("com.example.stats") && model.relaunchOffer == nil)
-        model.setIconSpacing(.standard)
+              model.spacing.relaunchOffer?.contains { $0.bundleID == "com.example.stats" } == true
+              && model.spacing.relaunchOffer?.contains { $0.bundleID == "com.example.sync" } == false)
+        await model.spacing.relaunchOffered()
+        check("S-025 Relaunch Apps relaunches them", relaunched.contains("com.example.stats") && model.spacing.relaunchOffer == nil)
+        model.spacing.set(.standard, apps: model.apps)
         check("S-025 Default removes the keys", written.last == .standard && IconSpacing.standard.values == nil)
-        model.relaunchOffer = nil
+        model.spacing.relaunchOffer = nil
     }
 
     private static func runChanges(model: AppModel, fake: FakeVisibility) async {

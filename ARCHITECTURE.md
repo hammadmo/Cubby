@@ -1,0 +1,39 @@
+# Cubby architecture
+
+## Targets (dependencies point down)
+
+- `Cubby` (app, main actor): AppKit entry point, chevron, Cubby bar, Settings, and system adapters.
+- `CubbyKit` (pure Swift, unit-tested): rules (`AllowList`, `CubbyState`, `Inventory`, `DragSections`, `ChangeDetector`, `IconSpacing`, `Shortcut`) and `Hider`, which holds at most one list behind `VisibilityBackend`.
+- `MenuBarShim` (Objective-C): the only code that touches macOS 27's private `MenuBarClientCore`; catches exceptions.
+
+## The model
+
+`AppModel` (Models.swift) owns the state that hiding depends on:
+- the chevron mode
+- rules and sections
+- the apps inventory
+- drag-to-section
+- the Cubby bar's open-app flow
+- Show When It Changes
+- shortcuts
+
+Settings that never touch hiding live in their own small models, which `AppModel` owns (`SpacingSettings`, `LoginSettings`). Everything is saved in one JSON file (`Store.url`). Every field decodes as optional, so older files keep loading.
+
+## Seams (production adapter / test adapter)
+
+| Seam | Production | Test |
+| --- | --- | --- |
+| `VisibilityBackend` | `NativeVisibility` (shim) | `FakeVisibility` |
+| `AppModel.scan`, `running` | `MenuBarScanner` (AX), NSWorkspace | sample apps (`SeedData`) |
+| `AppModel.pressIcon`, `iconPositions`, `iconTexts` | `MenuBarScanner` | closures in `SelfTest` |
+| `AppModel.registerShortcut` | `HotKeys` (Carbon) | closure |
+| `SpacingSettings.write`, `relaunch` | `SpacingDefaults`, `AppRelauncher` | closures |
+| `LoginSettings.setItem` | `LoginItem` (SMAppService) | closure |
+
+Test and snapshot runs set `APP_STORE`. With it set, Cubby never touches the real menu bar, the login items, or the icon spacing.
+
+## Threading
+
+- The UI and the model run on the main actor (default isolation).
+- Accessibility reads and presses run in detached tasks with a 0.25 s messaging timeout.
+- The private framework calls back on the main queue.
