@@ -218,6 +218,12 @@ final class AppModel {
         (apps(in: .hidden).filter(\.isRunning), apps(in: .alwaysHidden).filter(\.isRunning))
     }
 
+    /// What a search in the Cubby bar looks through: Hidden, then Always Hidden,
+    /// then Shown apps, so an icon a crowded menu bar pushed out of sight can be reached.
+    var searchableApps: [MenuBarApp] {
+        barApps.hidden + barApps.alwaysHidden + apps(in: .shown).filter(\.isRunning)
+    }
+
     /// True when a chevron click opens the Cubby bar. Defaults to the bar: on a
     /// crowded menu bar (or a notch) apps shown in place can land out of sight.
     var chevronOpensBar: Bool { state.chevronOpensBar ?? true }

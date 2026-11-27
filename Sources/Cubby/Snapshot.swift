@@ -105,6 +105,10 @@ enum Snapshot {
                     delegate.bar?.handle(.type("zz"))
                     try? await Task.sleep(for: .seconds(0.5))
                     capture(to: "\(dir)/cubby-bar-nomatch-\(mode).png", window: delegate.bar?.nsWindow)
+                    delegate.bar?.handle(.escape)
+                    delegate.bar?.handle(.type("s"))
+                    try? await Task.sleep(for: .seconds(0.5))
+                    capture(to: "\(dir)/cubby-bar-search-shown-\(mode).png", window: delegate.bar?.nsWindow)
                     delegate.bar?.close()
                 }
             }

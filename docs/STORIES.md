@@ -407,7 +407,7 @@ Acceptance:
 - [snap] A Shown app in the results carries a small "Shown" label, so it's clear it isn't hidden.
 - [self] Opening a Shown app's icon that sits behind the front app's menus uses the same out-of-sight path as S-017.
 - [manual] On this Mac, with a long menu in front (Safari), searching "claude" opens Claude's menu.
-Status: todo
+Status: doing
 
 ### S-032 Hide one icon of an app with several icons
 As the user, I hide one of an app's icons (say Stats Meter's Ping) while its other icons stay in the menu bar.

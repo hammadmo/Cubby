@@ -24,7 +24,7 @@ enum SelfTest {
         Task {
             await run(model: model, fake: fake)
             await runBar(model: model, fake: fake, bar: bar)
-            await runKeyboard(model: model, bar: bar)
+            await runKeyboard(model: model, bar: bar, fake: fake)
             runSystem(model: model)
             await runChanges(model: model, fake: fake)
             await runSpacing(model: model)
@@ -249,7 +249,7 @@ enum SelfTest {
         check("S-019 a section changed from the bar leaves the bar", !model.barApps.hidden.contains { $0.bundleID == "com.example.clipboard" })
     }
 
-    private static func runKeyboard(model: AppModel, bar: CubbyBar?) async {
+    private static func runKeyboard(model: AppModel, bar: CubbyBar?, fake: FakeVisibility) async {
         // S-020
         var accepts = true
         var registered: [HotKeys.Action: Shortcut?] = [:]
@@ -335,6 +335,33 @@ enum SelfTest {
         try? await Task.sleep(for: .milliseconds(300))
         check("S-030 Return opens the first match", opened == "com.example.longname" && !bar.isOpen,
               "opened \(opened ?? "-") open=\(bar.isOpen) visible \(bar.visibleApps.compactMap(\.bundleID))")
+
+        // S-031
+        bar.show(selectFirst: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        press(6, "w")
+        press(14, "e")
+        check("S-031 search finds Shown apps too", bar.visibleApps.compactMap(\.bundleID) == ["com.example.weather"],
+              "\(bar.visibleApps.compactMap(\.bundleID))")
+        bar.handle(.escape)
+        press(1, "s")
+        // Equal matches keep their input order (unit-tested), so Shown apps must come last in the input.
+        let candidates = model.searchableApps.compactMap(\.bundleID)
+        let shownStart = candidates.firstIndex { model.state.section(of: $0) == .shown } ?? candidates.count
+        check("S-031 Shown apps come after hidden ones in the same rank",
+              candidates[shownStart...].allSatisfy { model.state.section(of: $0) == .shown } && shownStart > 0, "\(candidates)")
+        bar.handle(.escape)
+        press(6, "w")
+        press(14, "e")
+        let activationsBefore = fake.log.count
+        var waited: Bool?
+        model.pressIcon = { bundle, _, _, wait in opened = bundle; waited = wait; return .pressed }
+        press(36)
+        try? await Task.sleep(for: .milliseconds(300))
+        let newActivations = fake.log.dropFirst(activationsBefore).filter { $0 == "activate" }.count
+        check("S-031 opening a Shown app presses it in place, with no lift",
+              opened == "com.example.weather" && waited == false && newActivations == 0,
+              "opened \(opened ?? "-") waited \(String(describing: waited)) activations \(newActivations)")
     }
 
     private static func runSystem(model: AppModel) {

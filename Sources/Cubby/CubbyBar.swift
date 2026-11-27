@@ -104,7 +104,9 @@ final class CubbyBar {
     var orderedApps: [MenuBarApp] { model.barApps.hidden + model.barApps.alwaysHidden }
 
     /// What the bar shows now: every app, or the matches for what was typed, best first.
-    var visibleApps: [MenuBarApp] { AppSearch.rank(orderedApps, query: selection.query) { $0.name } }
+    var visibleApps: [MenuBarApp] {
+        selection.query.isEmpty ? orderedApps : AppSearch.rank(model.searchableApps, query: selection.query) { $0.name }
+    }
 
     /// Typing narrows the bar, ⌫ edits, Escape clears the text and then closes,
     /// ← → move the selection, Return opens it. Returns true when handled.
@@ -270,7 +272,7 @@ struct CubbyBarView: View {
         let apps = model.barApps
         HStack(spacing: Space.xs) {
             if !selection.query.isEmpty {
-                search(in: apps.hidden + apps.alwaysHidden)
+                search(in: model.searchableApps)
             } else {
                 if apps.hidden.isEmpty && apps.alwaysHidden.isEmpty {
                     Text("No hidden apps are running")
@@ -302,7 +304,18 @@ struct CubbyBarView: View {
             Text("No apps match “\(selection.query)”")
                 .foregroundStyle(.secondary)
         }
-        ForEach(matches) { BarIcon(app: $0, open: open, openSettings: openSettings) }
+        ForEach(matches) { app in
+            HStack(spacing: Space.xs) {
+                BarIcon(app: app, open: open, openSettings: openSettings)
+                // A Shown app isn't hidden: say so, so the result isn't confusing.
+                if let bundle = app.bundleID, model.state.section(of: bundle) == .shown {
+                    Text("Shown")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.trailing, Space.xs)
+                }
+            }
+        }
     }
 }
 
