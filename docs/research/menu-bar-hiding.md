@@ -126,5 +126,10 @@ The framework's own classes (listed with the ObjC runtime, `class_getImageName` 
 - `MenuBarItemClientSession` has `triggerActionForItemID:source:eventLocation:contextIDs:completionHandler:` and `closeMenuForItemID:source:`. [V] It might open a hidden app's menu with no icon shown. [U]
 - `MBHideAttachedAVModuleAssertion` exists and may relate to the mic/camera capsule hidden in probe 6. [U]
 
-- Probe 7 (S-032): can a signed app in /Applications hide one item by ID through `MBMenuBarItemManager`, and how does it learn item IDs (`MBMenuBarItem.itemID`)?
-- Probe 8 (Later): does `triggerActionForItemID…` open a hidden item's menu from Cubby?
+- Probe 8 (Later): does `triggerActionForItemID…` open a hidden item's menu from Cubby? Unlikely, given probe 7: `MenuBarItemClientSession` looks like the receiving end inside each app (`layoutDidUpdateWithFrames:`, `menuTrackingSessionDidBegin`), not a way to call other apps.
+
+### Probe 7 result (2026-11-28): **fail**. Per-icon hiding isn't possible on 27.2.1.
+- `MBMenuBarItemManager` is the side that draws the whole menu bar. It has no per-item hide: `setItems:` replaces every item and `setGloballyHidden:` hides the whole bar. [V] runtime method list
+- Every call from a signed app, run from `~/Applications` or `/Applications`, fails with `MenuBarItemClientSessionError.noConnection`. That includes highlighting the app's *own* icon by its real ID, and a made-up ID. Only the menu bar's host can connect. [V] CubbyProbe `highlight`
+- Item IDs are random per-icon scene UUIDs (`NSSceneStatusItem._sceneIdentifier`, e.g. `ED39337E-…`). Other apps' icons don't expose them through Accessibility: there is no AXIdentifier, only role, frame, title, and AXPress. [V] CubbyProbe `attrs`, `ownid`
+- `setItems:` and `setGloballyHidden:` weren't called, since they could wipe or hide the whole menu bar.

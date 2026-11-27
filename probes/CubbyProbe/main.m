@@ -153,6 +153,9 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
         else if ([mode isEqual:@"lift"]) [self lift:arg];
         else if ([mode isEqual:@"watch"]) [self watch:arg ? arg.doubleValue : 60];
         else if ([mode isEqual:@"except"]) [self except:arg];
+        else if ([mode isEqual:@"attrs"]) [self attrs:arg];
+        else if ([mode isEqual:@"ownid"]) [self ownID];
+        else if ([mode isEqual:@"highlight"]) [self highlight:arg];
     });
 }
 
@@ -216,6 +219,73 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
                 poll();
             });
         });
+    });
+}
+
+// Probe 7: every AX attribute of an app's first menu bar icon.
+- (void)attrs:(NSString *)bundle {
+    for (NSDictionary *x in ListExtras()) {
+        if (![x[@"bundle"] isEqual:bundle]) continue;
+        AXUIElementRef el = (__bridge AXUIElementRef)x[@"el"];
+        CFArrayRef names = NULL;
+        AXUIElementCopyAttributeNames(el, &names);
+        for (NSString *n in (__bridge NSArray *)names) {
+            id v = AXAttr(el, (__bridge CFStringRef)n);
+            NSString *d = [[v description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+            L(@"  %@ = %@", n, d.length > 160 ? [d substringToIndex:160] : d);
+        }
+        if (names) CFRelease(names);
+        CFArrayRef actions = NULL;
+        AXUIElementCopyActionNames(el, &actions);
+        L(@"  actions = %@", actions ? [(__bridge NSArray *)actions componentsJoinedByString:@","] : @"-");
+        if (actions) CFRelease(actions);
+        break;
+    }
+    [self quitAfter:0.2];
+}
+
+// Probe 7: the ivars of our own NSStatusItem, to learn how items are identified.
+- (void)ownID {
+    for (Class c = [self.item class]; c && c != [NSObject class]; c = class_getSuperclass(c)) {
+        unsigned n = 0;
+        Ivar *ivars = class_copyIvarList(c, &n);
+        for (unsigned i = 0; i < n; i++) {
+            const char *type = ivar_getTypeEncoding(ivars[i]);
+            NSString *value = @"";
+            if (type && type[0] == '@') {
+                id v = object_getIvar(self.item, ivars[i]);
+                value = [[[v description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "] copy];
+                if (value.length > 140) value = [value substringToIndex:140];
+            }
+            L(@"  %@.%s (%s) = %@", NSStringFromClass(c), ivar_getName(ivars[i]), type ?: "?", value);
+        }
+        free(ivars);
+    }
+    [self quitAfter:0.2];
+}
+
+// Probe 7: ask MBMenuBarItemManager to highlight an item by ID (harmless if it works).
+- (void)highlight:(NSString *)itemID {
+    if ([itemID isEqual:@"own"]) {
+        Ivar ivar = class_getInstanceVariable(NSClassFromString(@"NSSceneStatusItem"), "_sceneIdentifier");
+        itemID = ivar ? object_getIvar(self.item, ivar) : @"?";
+        L(@"own scene id = %@", itemID);
+    }
+    Class cls = NSClassFromString(@"MBMenuBarItemManager");
+    id manager = [[cls alloc] init];
+    L(@"manager=%@", manager);
+    @try {
+        ((void (*)(id, SEL, id, BOOL, void (^)(NSError *)))objc_msgSend)(manager, @selector(setItemWithID:isHighlighted:completionHandler:), itemID, YES, ^(NSError *e) {
+            L(@"highlight(%@, YES) -> %@", itemID, e ?: @"ok");
+        });
+    } @catch (NSException *x) { L(@"raised %@: %@", x.name, x.reason); }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        @try {
+            ((void (*)(id, SEL, id, BOOL, void (^)(NSError *)))objc_msgSend)(manager, @selector(setItemWithID:isHighlighted:completionHandler:), itemID, NO, ^(NSError *e) {
+                L(@"highlight(%@, NO) -> %@", itemID, e ?: @"ok");
+            });
+        } @catch (NSException *x) { L(@"raised %@: %@", x.name, x.reason); }
+        [self quitAfter:1.5];
     });
 }
 

@@ -383,7 +383,7 @@ Status: done
 
 ## M7 Find and finer control
 
-Every story below came from the Later list. Search goes first because every other story here needs a way to reach any app. Per-icon hiding is next but blocked until a probe shows macOS 27 allows it (see "Probes for M7" in docs/research/menu-bar-hiding.md).
+Every story below came from the Later list. Search goes first because every other story here needs a way to reach any app. Per-icon hiding (S-032, S-033) was dropped after probe 7 showed macOS 27 doesn't allow it.
 
 ### S-030 Find an app by typing in the Cubby bar
 As the user, I open the Cubby bar and start typing, and only the apps whose name matches stay in the bar. Return opens the first match.
@@ -412,12 +412,13 @@ Status: todo
 As the user, I hide one of an app's icons (say Stats Meter's Ping) while its other icons stay in the menu bar.
 Screens: settings-apps-icons
 Depends: S-004
-Blocked by: probe 7. macOS 27's allow-list takes bundle ids only. MenuBarClientCore also has `MBMenuBarItemManager` (`setItems:`, `setItemWithID:isHighlighted:`) and `MBMenuBarItem.itemID`; whether a third-party app may use them is unknown.
+Result 2026-11-28: probe 7 failed. Item-level calls fail with noConnection even for Cubby's own icon, and other apps' item IDs (random UUIDs) aren't visible. Details in docs/research/menu-bar-hiding.md.
+Was blocked by: probe 7. macOS 27's allow-list takes bundle ids only. MenuBarClientCore also has `MBMenuBarItemManager` (`setItems:`, `setItemWithID:isHighlighted:`) and `MBMenuBarItem.itemID`; whether a third-party app may use them is unknown.
 Acceptance:
 - [manual] Probe 7 hides one item by ID from a signed app in /Applications on 27.2.1 and brings it back. If it can't, this story and S-033 move to Dropped with the probe result.
 - [unit] Rules gain per-icon sections keyed by app and item ID; an app without per-icon rules keeps hiding as a whole.
 - [self] Hiding Stats Meter's Ping icon leaves its CPU icon in the allow-list's visible set.
-Status: todo
+Status: dropped
 
 ### S-033 Pick sections per icon in Settings › Apps
 As the user, I expand an app with several icons in Settings › Apps and give each icon its own section.
@@ -427,7 +428,7 @@ Acceptance:
 - [snap] A row for an app with several icons has a disclosure triangle; expanded, each icon shows its label (from Accessibility) and its own section menu.
 - [snap] An app whose icons are split across sections shows "Mixed" in its row's section menu.
 - [self] Changing one icon's section re-applies the list within 300 ms; ⌘Z undoes it.
-Status: todo
+Status: dropped
 
 ### S-034 Show hidden apps by hovering over the menu bar
 As the user, I turn on "Show when hovering" and hidden apps come back while my pointer rests on an empty part of the menu bar, then leave when I move away.
@@ -472,11 +473,12 @@ Acceptance:
 Status: todo
 
 ## Later
-- Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). It would remove the brief appearance in S-017. Needs probe 8.
+- Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). Probe 8 would settle it, but probe 7 suggests the item APIs are reserved for the menu bar's host.
 - Replace macOS 27's own "Show Hidden Menu Bar Items" button: S-031 covers reaching out-of-sight icons. Revisit if both buttons together prove confusing.
 - macOS 26 engine (spacer + window list): this Mac runs 27, so it can't be built or tested here.
 
 ## Dropped
+- Per-icon hiding (S-032, S-033): probe 7 on 27.2.1. The allow-list takes whole apps, MBMenuBarItemManager refuses Cubby (noConnection, even for its own icon), and other apps' item IDs aren't visible
 - Show When It Changes by comparing images: on macOS 27 hidden icons aren't drawn, so there is nothing to capture; text changes (S-024) cover what can be seen
 - Clock workaround: the clock opens Notification Center while apps are hidden on 27.2.1 (probe 5); S-005 keeps a manual check
 - "Move and Relaunch": one user can drag the app themselves
