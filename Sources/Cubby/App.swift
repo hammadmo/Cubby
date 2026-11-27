@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var settings: SettingsWindow?
     private(set) var bar: CubbyBar?
     private let capture = CaptureMonitor()
+    private var hover: HoverWatcher?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -70,6 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.registerShortcuts()
         model.watchForChanges()
+        let hover = HoverWatcher(model: model)
+        self.hover = hover
+        model.onHoverSettingChange = { hover.setEnabled($0) }
+        hover.setEnabled(model.state.showOnHover)
         if model.hasAccess {
             Task { await model.refresh() }
         } else {

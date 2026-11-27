@@ -28,6 +28,7 @@ enum SelfTest {
             runSystem(model: model)
             await runChanges(model: model, fake: fake)
             await runSpacing(model: model)
+            await runHover(model: model)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -381,6 +382,36 @@ enum SelfTest {
               GeneralSettings.version.hasPrefix("Cubby 1.0 (") && !GeneralSettings.version.contains("?"))
         model.login.error = nil
         model.login.state = .off
+    }
+
+    private static func runHover(model: AppModel) async {
+        // S-034
+        model.hoverDelay = .milliseconds(60)
+        model.hideAgainUnit = .milliseconds(20)
+        model.setHideAgainAfter(5)
+        model.isMenuBarBusy = { false }
+        await model.setMode(.hiding)
+        model.pointer(inZone: true)
+        try? await Task.sleep(for: .milliseconds(150))
+        check("S-034 off by default: resting does nothing", model.mode == .hiding)
+        model.pointer(inZone: false)
+        model.setShowOnHover(true)
+        check("S-034 the setting is saved", CubbyState.load(from: Store.url).showOnHover)
+        model.pointer(inZone: true)
+        try? await Task.sleep(for: .milliseconds(20))
+        model.pointer(inZone: false)
+        try? await Task.sleep(for: .milliseconds(120))
+        check("S-034 a quick pass across the menu bar doesn't show apps", model.mode == .hiding)
+        model.pointer(inZone: true)
+        try? await Task.sleep(for: .milliseconds(150))
+        check("S-034 resting shows hidden apps", model.mode == .showing)
+        try? await Task.sleep(for: .milliseconds(200))
+        check("S-034 they stay while the pointer rests", model.mode == .showing)
+        model.pointer(inZone: false)
+        try? await Task.sleep(for: .milliseconds(250))
+        check("S-034 leaving starts Hide again after", model.mode == .hiding)
+        model.setShowOnHover(false)
+        model.setHideAgainAfter(10)
     }
 
     private static func runSpacing(model: AppModel) async {

@@ -136,6 +136,13 @@ extension MenuBarScanner {
         return children as? [AXUIElement] ?? []
     }
 
+    /// Where the front app's menus end, for Show when hovering.
+    static func frontMenusRightEdge() async -> Double? {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+        let edge = await Task.detached(priority: .utility) { appMenusRightEdge(pid) }.value
+        return edge > 0 ? edge : nil
+    }
+
     /// The right edge of the front app's menus (File, Edit, …) in the menu bar.
     nonisolated private static func appMenusRightEdge(_ pid: pid_t) -> Double {
         let app = AXUIElementCreateApplication(pid)

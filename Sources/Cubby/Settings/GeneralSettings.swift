@@ -54,18 +54,6 @@ struct GeneralSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            Picker("Clicking the chevron", selection: Binding(
-                get: { model.chevronOpensBar },
-                set: { model.setChevronOpensBar($0) }
-            )) {
-                Text("Shows hidden apps in the menu bar").tag(false)
-                Text("Opens the Cubby bar").tag(true)
-            }
-        } footer: {
-            Text("The Cubby bar lists hidden apps under the menu bar, so they stay reachable on a crowded menu bar or next to the notch.")
-                .foregroundStyle(.secondary)
-        }
-        Section {
             Picker("Icon spacing", selection: Binding(
                 get: { model.spacing.current },
                 set: { model.spacing.set($0, apps: model.apps) }
@@ -74,19 +62,6 @@ struct GeneralSettings: View {
             }
         } footer: {
             Text("Tighter spacing fits more icons. Apps pick it up when they open again.")
-                .foregroundStyle(.secondary)
-        }
-        Section {
-            Picker("Hide again after", selection: Binding(
-                get: { model.state.hideAgainAfter },
-                set: { model.setHideAgainAfter($0) }
-            )) {
-                ForEach(CubbyState.hideAgainChoices, id: \.self) { seconds in
-                    Text(seconds == 0 ? "Never" : "\(seconds) seconds").tag(seconds)
-                }
-            }
-        } footer: {
-            Text("Cubby waits while the pointer is in the menu bar or a menu is open.")
                 .foregroundStyle(.secondary)
         }
         Section {

@@ -33,3 +33,4 @@ One name per idea, used on every button, menu, title, tooltip, and error.
 | Use during | The Focus that switches to a profile | trigger, automation |
 | Show when hovering | Hidden apps come back while the pointer rests on the menu bar | hover reveal, peek |
 | Sync sections with iCloud | Keep sections the same on every Mac signed in to the same account | iCloud sync, cloud backup |
+| Showing | The Settings tab for how hidden apps come back and when they leave | Behavior, Reveal |
