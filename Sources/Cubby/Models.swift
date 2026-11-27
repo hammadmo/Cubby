@@ -92,6 +92,7 @@ final class AppModel {
         }
         state.mode = mode
         save()
+        watchForChanges()
         await apply()
     }
 
@@ -262,7 +263,7 @@ final class AppModel {
     @ObservationIgnored var iconTexts: (String) async -> [String] = { await MenuBarScanner.texts(ofBundle: $0) }
     @ObservationIgnored var now: () -> Date = { .now }
     /// How often Cubby reads the watched apps' icon text, and how long a changed app shows.
-    @ObservationIgnored var watchEvery: Duration = .seconds(2)
+    @ObservationIgnored var watchEvery: Duration = .seconds(3)
     @ObservationIgnored var revealFor: Duration = .seconds(5)
     @ObservationIgnored private var detector = ChangeDetector()
     @ObservationIgnored private var watchTask: Task<Void, Never>?
@@ -279,14 +280,17 @@ final class AppModel {
 
     /// Reads the watched apps' icon text every couple of seconds while apps are
     /// hidden. Only Hidden apps with Show When It Changes on are read.
+    /// Runs only while apps are hidden and at least one Hidden app is watched,
+    /// with timer slack so macOS can batch the wakeups.
     func watchForChanges() {
         let watched = state.rules.values.contains { $0.showWhenChanged && $0.section == .hidden }
-        guard watched else { watchTask?.cancel(); watchTask = nil; return }
+        guard watched, state.mode == .hiding else { watchTask?.cancel(); watchTask = nil; return }
         guard watchTask == nil else { return }
         watchTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.checkForChanges()
-                try? await Task.sleep(for: self?.watchEvery ?? .seconds(2))
+                let every = self?.watchEvery ?? .seconds(3)
+                try? await Task.sleep(for: every, tolerance: every / 3)
             }
         }
     }
