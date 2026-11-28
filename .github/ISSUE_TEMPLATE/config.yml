@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/hammadmo/Cubby/discussions
+    about: Ask a question or share an idea in Discussions.
+  - name: FAQ
+    url: https://github.com/hammadmo/Cubby#faq
+    about: Why per-app hiding, why /Applications, why not the App Store, and more.
+  - name: Security issue
+    url: https://github.com/hammadmo/Cubby/security/advisories/new
+    about: Report a security problem privately.

@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest something Cubby could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the job, not only the feature. "I want X so that Y" works well.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Cubby help?
+  - type: textarea
+    id: other
+    attributes:
+      label: Other apps that do this
+      description: Bartender, Ice, Thaw, Hidden Bar, or anything else. Screenshots help.
+  - type: markdown
+    attributes:
+      value: |
+        Note: on macOS 27, menu bar apps can only be hidden per app, not per icon ([why](https://github.com/hammadmo/Cubby#faq)).

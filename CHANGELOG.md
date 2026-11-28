@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
+
+## 1.0 (2026-11-29)
+
+The first public release, for macOS 27.
+
+- Hide menu bar apps in three sections: Shown, Hidden, and Always Hidden. Sort them in Settings or by ⌘-dragging past the chevron.
+- The Cubby bar: a glass strip under the menu bar that opens a hidden app's real menu without moving the pointer, even next to the notch or behind a long app menu.
+- Search in the Cubby bar, Shown apps included.
+- Global shortcuts; ← → Return in the Cubby bar.
+- Show hidden apps by hovering over the menu bar, and Hide again after a delay.
+- Show When It Changes: a hidden app shows for a few seconds when its icon text changes.
+- Shows every app while the microphone or camera is in use, and hides them again afterwards.
+- Profiles, switched from the chevron menu or with a Focus (Focus Filter).
+- Sync sections with iCloud.
+- Icon spacing: Default, Compact, Tight, with an offer to relaunch affected apps.
+- Open at login. Signed with Developer ID and notarized.

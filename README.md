@@ -56,7 +56,11 @@
 
 Cubby appears in the menu bar as a chevron. Right-click it for Settings.
 
-Step-by-step instructions, first steps, and uninstalling: [docs/INSTALL.md](docs/INSTALL.md).
+Step-by-step instructions and first steps: [docs/INSTALL.md](docs/INSTALL.md).
+
+### Uninstall
+
+Right-click the chevron › **Quit Cubby** (every icon comes back), then move `/Applications/Cubby.app` to the Trash. Settings are in `~/Library/Application Support/Cubby/`.
 
 ## How it works
 
@@ -69,6 +73,39 @@ That has some consequences:
 - Because it uses a private framework and Accessibility, Cubby can't be on the Mac App Store, and a macOS update could break it. All private calls are in one Objective-C file ([`MenuBarShim`](Sources/MenuBarShim/MenuBarShim.m)), which catches errors so that a change in macOS turns into "unable to hide" instead of a crash.
 
 The research behind these choices, including the probes run on macOS 27.2.1, is in [docs/research/menu-bar-hiding.md](docs/research/menu-bar-hiding.md).
+
+## FAQ
+
+**Why only macOS 27?**
+macOS 27 draws the menu bar in one place and dropped the tricks earlier managers used. Cubby is built for how macOS 27 works and is tested on 27.2.1. Supporting macOS 26 would need a second, different engine.
+
+**Why does an app with several icons hide all of them?**
+macOS 27 hides menu bar items per app. Cubby tested the private item-level interfaces, and macOS refuses them to apps like Cubby ([details](docs/research/menu-bar-hiding.md)). Bartender 7 has the same limit.
+
+**Why must Cubby be in `/Applications`?**
+macOS only applies the visibility list to apps in `/Applications`. That also means another app installed somewhere else, like `~/Applications` or a build folder, hides whenever Cubby hides anything, even when it's set to Shown. Settings › Apps labels those apps.
+
+**Why does Cubby need Accessibility? Is that safe?**
+Accessibility lets Cubby see which apps have menu bar icons and open their menus from the Cubby bar. Cubby never moves your pointer, doesn't use Screen Recording, and has no network access except the optional iCloud sync. The code is all here; see [SECURITY.md](SECURITY.md).
+
+**Can I click the clock while apps are hidden?**
+Yes. Notification Center still opens. When an app uses the microphone or camera, Cubby shows every app so macOS's indicator naming that app is visible.
+
+**Why isn't it on the Mac App Store?**
+It needs a private macOS framework and Accessibility control of other apps, which App Review and the sandbox don't allow. Every release is signed with Developer ID and notarized by Apple instead.
+
+**Something broke after a macOS update.**
+Cubby checks that the private framework still works before using it. If it doesn't, the chevron shows a warning and Cubby hides nothing. Please [open an issue](https://github.com/hammadmo/Cubby/issues/new/choose) with your macOS version.
+
+## How Cubby compares
+
+Cubby does one thing: organizes menu bar apps on macOS 27, with as little as possible in the way.
+
+- **Free and open source** (GPL-3.0), signed and notarized.
+- **No Screen Recording.** The Cubby bar shows app icons, and changes are read through Accessibility, so there's no recording indicator.
+- **Doesn't move your pointer.** Apps open from the Cubby bar through Accessibility, without simulated clicks or drags.
+- **Light:** about 0.1% CPU when idle.
+- **Not included:** menu bar styling (tints, borders), triggers other than Focus, and hiding single icons within an app. If you need those, Bartender is the most complete commercial option.
 
 ## Build from source
 
@@ -84,11 +121,21 @@ tools/snap.sh         # light and dark screenshots of every window into /tmp/Cub
 
 `build.sh` signs with your Apple Development certificate, or ad hoc without one. iCloud sync and notarization need a Developer ID provisioning profile in `Signing/`; see [CLAUDE.md](CLAUDE.md).
 
-Project layout: [ARCHITECTURE.md](ARCHITECTURE.md). User stories and their status: [docs/STORIES.md](docs/STORIES.md). Bugs fixed and the rules they taught: [docs/FIXLOG.md](docs/FIXLOG.md).
+More for contributors:
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test, and send a pull request
+- [ARCHITECTURE.md](ARCHITECTURE.md): the project layout
+- [docs/STORIES.md](docs/STORIES.md): user stories and their status
+- [docs/FIXLOG.md](docs/FIXLOG.md): bugs fixed and the rules they taught
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release
 
 ## Privacy
 
 Cubby keeps its settings in `~/Library/Application Support/Cubby/`. It doesn't record your screen, collect analytics, or connect to anything except iCloud key-value storage, and only when you turn on Sync sections with iCloud.
+
+## Acknowledgements
+
+- [Hidden Bar](https://github.com/dwarvesf/hidden) (MIT) found that macOS 27's `MenuBarClientCore` can hide menu bar apps from an allow-list. Cubby's `MenuBarShim` follows that approach.
+- [Ice](https://github.com/jordanbaird/Ice) and [Thaw](https://github.com/thaw-app/Thaw) showed what a great open-source menu bar manager looks like. Their source and issue trackers informed Cubby's research.
 
 ## License
 

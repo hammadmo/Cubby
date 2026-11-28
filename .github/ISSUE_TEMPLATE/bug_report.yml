@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Cubby doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [FAQ](https://github.com/hammadmo/Cubby#faq) first. Many surprises come from how macOS 27 hides menu bar apps (per app, only from /Applications).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: I set Tailscale to Hidden and clicked the chevron, but its icon stayed in the menu bar.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: cubby
+    attributes:
+      label: Cubby version
+      description: Shown at the bottom of Settings › General, for example "Cubby 1.0 (202611290018)".
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description:  › About This Mac, for example "macOS 27.2.1".
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Display
+      options:
+        - MacBook with a notch
+        - MacBook without a notch
+        - External display
+        - Several displays
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log (optional)
+      description: "Run this in Terminal right after the problem and paste the output: `log show --last 5m --predicate 'subsystem == \"com.idrmido.cubby\"' --style compact`"
+      render: text
