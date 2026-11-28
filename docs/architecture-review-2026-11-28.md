@@ -14,7 +14,7 @@ Survey:
 - `docs/FIXLOG.md` has 2 entries in different areas (hover, signing), so there is no repeating bug pattern.
 - The ARCHITECTURE.md targets still hold: CubbyKit is pure and tested (51 unit tests), MenuBarShim is the only private-API code, and the app is main-actor.
 
-## Timed features out of AppModel: Show When It Changes and Show when hovering  [Strong]
+## Timed features out of AppModel: Show When It Changes and Show when hovering  [Strong, done 2026-11-28]
 
 Files: Sources/Cubby/Models.swift (517 lines; the two sections are 57 and 36 lines plus 9 stored properties)
 Signal: a type over 400 lines, again; the most-changed file (20 commits). Both features own a background task, timing knobs, and private state that nothing else in `AppModel` reads.
@@ -67,3 +67,19 @@ Considered, not recommended:
 - Making `updateState` private again by moving profiles back into `Models.swift`. That would undo the locality the extension gave. `updateState` stays the single way other files write state, and it always saves.
 - A protocol for `ICloudSync`'s store: its closures already make it testable, and it has one real store.
 - Splitting `Rules.swift` (203 lines): it holds small related value types and is fine as is.
+
+## Result (2026-11-28)
+- The top card is done in two commits: `ChangeWatch.swift` and `HoverReveal.swift`. `Models.swift` went from 517 to 453 lines.
+- Proof:
+  - Three self-test runs after the change: 103/103, with the same checks as the baseline.
+  - 51 unit tests pass.
+  - The General, Showing, and Apps snapshots are the same size.
+  - Idle CPU with hover on is still 0.1%.
+- Found while proving it: the Cubby bar's keyboard checks (S-018, S-022, S-030) fail now and then, **before and after** the change. The old code failed in two of three runs. They are pre-existing and timing-related, most likely the `refresh()` that `CubbyBar.show()` starts in the background racing the test's own changes to `scan` and `running`. Not fixed here.
+- S-024 failed once after step 1. Its sampling window was too tight: a 20 ms sample inside a 50 ms reveal. It now samples at 120 ms inside a 300 ms reveal.
+
+## Next candidate (new)
+### Make the Cubby bar self-test deterministic  [Strong]
+Signal: the same kind of failure (bar keyboard checks) in two of three runs of unchanged code.
+Proposal: let the self-test wait for the bar's background refresh. Either `CubbyBar.show()` returns the refresh task, or the test awaits `model.refresh()` itself after `show()` with the bar's refresh turned off.
+Proof: ten self-test runs in a row, all 103/103.

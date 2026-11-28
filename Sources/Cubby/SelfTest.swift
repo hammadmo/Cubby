@@ -468,28 +468,28 @@ enum SelfTest {
 
     private static func runHover(model: AppModel) async {
         // S-034
-        model.hoverDelay = .milliseconds(60)
+        model.hover.delay = .milliseconds(60)
         model.hideAgainUnit = .milliseconds(20)
         model.setHideAgainAfter(5)
         model.isMenuBarBusy = { false }
         await model.setMode(.hiding)
-        model.pointer(inZone: true)
+        model.hover.pointer(inZone: true)
         try? await Task.sleep(for: .milliseconds(150))
         check("S-034 off by default: resting does nothing", model.mode == .hiding)
-        model.pointer(inZone: false)
+        model.hover.pointer(inZone: false)
         model.setShowOnHover(true)
         check("S-034 the setting is saved", CubbyState.load(from: Store.url).showOnHover)
-        model.pointer(inZone: true)
+        model.hover.pointer(inZone: true)
         try? await Task.sleep(for: .milliseconds(20))
-        model.pointer(inZone: false)
+        model.hover.pointer(inZone: false)
         try? await Task.sleep(for: .milliseconds(120))
         check("S-034 a quick pass across the menu bar doesn't show apps", model.mode == .hiding)
-        model.pointer(inZone: true)
+        model.hover.pointer(inZone: true)
         try? await Task.sleep(for: .milliseconds(150))
         check("S-034 resting shows hidden apps", model.mode == .showing)
         try? await Task.sleep(for: .milliseconds(200))
         check("S-034 they stay while the pointer rests", model.mode == .showing)
-        model.pointer(inZone: false)
+        model.hover.pointer(inZone: false)
         try? await Task.sleep(for: .milliseconds(250))
         check("S-034 leaving starts Hide again after", model.mode == .hiding)
         model.setShowOnHover(false)
@@ -523,14 +523,15 @@ enum SelfTest {
         var clock = Date(timeIntervalSince1970: 1_000)
         model.changes.texts = { _ in [text] }
         model.now = { clock }
-        model.changes.revealFor = .milliseconds(50)
+        model.changes.revealFor = .milliseconds(300)
         await model.changes.check()
         check("S-024 the first look only sets a baseline", fake.lastActivated?.contains("com.example.stats") == false)
         text = "CPU 90%"
         clock.addTimeInterval(2)
         var shownDuring = false
+        // Sample well inside the 300 ms reveal, so a busy Mac doesn't miss it.
         let watcher = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(20))
+            try? await Task.sleep(for: .milliseconds(120))
             shownDuring = fake.lastActivated?.contains("com.example.stats") == true
         }
         await model.changes.check()

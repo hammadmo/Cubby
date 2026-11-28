@@ -17,6 +17,8 @@ final class AppModel {
     @ObservationIgnored var iCloud: ICloudSync?
     /// Show When It Changes (Settings › Apps checkboxes).
     let changes = ChangeWatch()
+    /// Show when hovering (Settings › Showing).
+    let hover = HoverReveal()
     /// Icon spacing and the Relaunch Apps sheet (Settings › General).
     let spacing = SpacingSettings()
     /// Open at login (Settings › General).
@@ -73,6 +75,7 @@ final class AppModel {
         self.me = Bundle.main.bundleIdentifier ?? "com.idrmido.cubby"
         self.savedRules = loaded.rules
         changes.model = self
+        hover.model = self
     }
 
     var mode: BarMode { state.mode }
@@ -231,42 +234,13 @@ final class AppModel {
 
     // MARK: Show when hovering
 
-    /// How long the pointer rests in the menu bar before apps come back.
-    @ObservationIgnored var hoverDelay: Duration = .seconds(HoverZone.restDelay)
     /// Told when the option changes, so the pointer watcher starts or stops.
     @ObservationIgnored var onHoverSettingChange: ((Bool) -> Void)?
-    @ObservationIgnored private var hoverTask: Task<Void, Never>?
-    @ObservationIgnored private var pointerInZone = false
-    @ObservationIgnored private var shownByHover = false
 
     func setShowOnHover(_ on: Bool) {
         state.showOnHover = on
         save()
         onHoverSettingChange?(on)
-    }
-
-    /// The pointer entered or left the menu bar strip. Resting there shows
-    /// Hidden apps; leaving starts Hide again after.
-    func pointer(inZone: Bool) {
-        guard inZone != pointerInZone else { return }
-        pointerInZone = inZone
-        log.notice("hover: pointer \(inZone ? "entered" : "left", privacy: .public) (shownByHover=\(self.shownByHover))")
-        if inZone {
-            guard state.showOnHover, state.mode == .hiding else { return }
-            hoverTask = Task { [weak self] in
-                try? await Task.sleep(for: self?.hoverDelay ?? .seconds(0.4))
-                guard let self, !Task.isCancelled, self.pointerInZone, self.state.mode == .hiding else { return }
-                self.shownByHover = true
-                await self.setMode(.showing)
-            }
-        } else {
-            hoverTask?.cancel()
-            hoverTask = nil
-            if shownByHover {
-                shownByHover = false
-                scheduleHideAgain()
-            }
-        }
     }
 
     // MARK: Cubby bar

@@ -42,14 +42,14 @@ final class HoverWatcher {
         timer = nil
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         activationObserver = nil
-        model.pointer(inZone: false)
+        model.hover.pointer(inZone: false)
     }
 
     private func check() {
         let point = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) || point.y == $0.frame.maxY }) else { return }
         let barHeight = screen.frame.maxY - screen.visibleFrame.maxY
-        model.pointer(inZone: HoverZone.contains(point, screen: screen.frame, barHeight: barHeight, menusRightEdge: menusRightEdge))
+        model.hover.pointer(inZone: HoverZone.contains(point, screen: screen.frame, barHeight: barHeight, menusRightEdge: menusRightEdge))
     }
 
     /// Where the front app's menus end changes only when another app comes to the front.

@@ -19,7 +19,12 @@
 - Show When It Changes
 - shortcuts
 
-Settings that never touch hiding live in their own small models, which `AppModel` owns (`SpacingSettings`, `LoginSettings`). Everything is saved in one JSON file (`Store.url`). Every field decodes as optional, so older files keep loading.
+Features with their own timers live in their own files, each owned by `AppModel` with a weak reference back for the few calls they make:
+- `ChangeWatch`: Show When It Changes.
+- `HoverReveal`: Show when hovering.
+- `ICloudSync`: Sync sections with iCloud.
+
+Settings that never touch hiding live in their own small models (`SpacingSettings`, `LoginSettings`). Profiles are an `AppModel` extension in `AppModel+Profiles.swift`. Like every file outside `Models.swift`, it writes state through `updateState`, which always saves. Everything is saved in one JSON file (`Store.url`). Every field decodes as optional, so older files keep loading.
 
 ## Seams (production adapter / test adapter)
 
@@ -27,7 +32,8 @@ Settings that never touch hiding live in their own small models, which `AppModel
 | --- | --- | --- |
 | `VisibilityBackend` | `NativeVisibility` (shim) | `FakeVisibility` |
 | `AppModel.scan`, `running` | `MenuBarScanner` (AX), NSWorkspace | sample apps (`SeedData`) |
-| `AppModel.pressIcon`, `iconPositions`, `iconTexts` | `MenuBarScanner` | closures in `SelfTest` |
+| `AppModel.pressIcon`, `iconPositions`, `ChangeWatch.texts` | `MenuBarScanner` | closures in `SelfTest` |
+| `ICloudSync.read`, `write`, `signedIn` | NSUbiquitousKeyValueStore | an in-memory store in `SelfTest` |
 | `AppModel.registerShortcut` | `HotKeys` (Carbon) | closure |
 | `SpacingSettings.write`, `relaunch` | `SpacingDefaults`, `AppRelauncher` | closures |
 | `LoginSettings.setItem` | `LoginItem` (SMAppService) | closure |
