@@ -38,6 +38,9 @@ enum SeedData {
             return
         }
         model.useSampleApps(icons, rules: rules)
+        // Two profiles, as made with Add Profile in Settings › Profiles.
+        model.addProfile(named: "Work")
+        model.addProfile(named: "Presenting")
         Task { await model.refresh() }
     }
 }

@@ -74,13 +74,16 @@ public struct CubbyState: Codable, Equatable, Sendable {
     public var barShortcut: Shortcut?
     /// Hidden apps come back while the pointer rests on the menu bar. Off by default.
     public var showOnHover: Bool = false
+    /// Saved sets of sections, and the one switched to last.
+    public var profiles: [Profile] = []
+    public var currentProfile: UUID?
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover, profiles, currentProfile
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -96,6 +99,8 @@ public struct CubbyState: Codable, Equatable, Sendable {
         toggleShortcut = try c.decodeIfPresent(Shortcut.self, forKey: .toggleShortcut)
         barShortcut = try c.decodeIfPresent(Shortcut.self, forKey: .barShortcut)
         showOnHover = try c.decodeIfPresent(Bool.self, forKey: .showOnHover) ?? false
+        profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
+        currentProfile = try c.decodeIfPresent(UUID.self, forKey: .currentProfile)
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }

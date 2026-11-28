@@ -454,7 +454,12 @@ Acceptance:
 - [snap] A Settings › Profiles tab lists profiles with Add (from the current sections), Rename, and Delete.
 - [snap] The chevron menu shows the profiles with a checkmark on the current one.
 - [self] Switching from Work to Presenting re-applies the list once and saves the choice.
-Status: todo
+UX:
+- Flow: Settings › Profiles → Add Profile (saves the current sections, becomes current) → rename inline → switch with Switch, or from the chevron menu's Profiles list. Way back: switch back, or "Update “Name” With Current Sections".
+- Surface: a Settings tab (a place people come back to); Delete asks in a confirmation dialog.
+- States: no profiles shows "No Profiles" with Add Profile.
+- Words: "Add Profile", "Switch", "Current", "Update “Name” With Current Sections", "Delete “Name”?".
+Status: doing
 
 ### S-036 Switch profiles with a Focus
 As the user, I link a profile to a Focus (say Do Not Disturb → Presenting), and Cubby switches when that Focus turns on and back when it turns off.

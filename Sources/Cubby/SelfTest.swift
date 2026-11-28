@@ -29,6 +29,7 @@ enum SelfTest {
             await runChanges(model: model, fake: fake)
             await runSpacing(model: model)
             await runHover(model: model)
+            await runProfiles(model: model, fake: fake)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -382,6 +383,31 @@ enum SelfTest {
               GeneralSettings.version.hasPrefix("Cubby 1.0 (") && !GeneralSettings.version.contains("?"))
         model.login.error = nil
         model.login.state = .off
+    }
+
+    private static func runProfiles(model: AppModel, fake: FakeVisibility) async {
+        // S-035
+        model.useSampleApps(SeedData.icons, rules: SeedData.rules)
+        await model.refresh()
+        await model.setMode(.hiding)
+        let work = model.addProfile(named: "Work")
+        check("S-035 Add Profile saves the current sections and becomes current",
+              work.sections["com.example.stats"] == .hidden && model.currentProfile?.id == work.id)
+        if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) { await model.setSection(.shown, for: stats) }
+        let presenting = model.addProfile(named: "Presenting")
+        let before = fake.log.count
+        await model.switchToProfile(work.id)
+        check("S-035 switching applies the profile's sections", model.state.section(of: "com.example.stats") == .hidden)
+        check("S-035 it re-applies the list once", fake.log.dropFirst(before).filter { $0 == "activate" }.count == 1,
+              "\(Array(fake.log.dropFirst(before)))")
+        check("S-035 the choice is saved", CubbyState.load(from: Store.url).currentProfile == work.id)
+        await model.switchToProfile(presenting.id)
+        check("S-035 switching back restores the other profile", model.state.section(of: "com.example.stats") == .shown)
+        model.renameProfile(work.id, to: "  Deep Work ")
+        check("S-035 Rename trims the name", model.profiles.first { $0.id == work.id }?.name == "Deep Work")
+        model.deleteProfile(presenting.id)
+        check("S-035 Delete removes it and clears current", model.profiles.count == 1 && model.currentProfile == nil)
+        model.deleteProfile(work.id)
     }
 
     private static func runHover(model: AppModel) async {

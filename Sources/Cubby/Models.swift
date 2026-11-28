@@ -459,6 +459,12 @@ final class AppModel {
         running = { Set(icons.compactMap(\.bundleID)) }
     }
 
+    /// Changes the saved state and writes it, for features in other files (profiles).
+    func updateState(_ change: (inout CubbyState) -> Void) {
+        change(&state)
+        save()
+    }
+
     private func save() {
         do { try state.save(to: storeURL) } catch { log.error("unable to save \(self.storeURL.path): \(error)") }
     }

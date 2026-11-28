@@ -25,6 +25,7 @@ struct SettingsView: View {
             case .apps: AppsSettings()
             case .general: GeneralSettings()
             case .showing: ShowingSettings()
+            case .profiles: ProfileSettings()
             case .shortcuts: ShortcutSettings()
             case .appearance: AppearanceSettings()
             }
@@ -37,7 +38,7 @@ struct SettingsView: View {
 
 /// The Settings tabs. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case apps, general, showing, shortcuts, appearance
+    case apps, general, showing, profiles, shortcuts, appearance
 
     var id: String { rawValue }
 
@@ -46,6 +47,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .apps: "Apps"
         case .general: "General"
         case .showing: "Showing"
+        case .profiles: "Profiles"
         case .shortcuts: "Shortcuts"
         case .appearance: "Appearance"
         }
@@ -56,6 +58,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .apps: "menubar.rectangle"
         case .general: "gearshape"
         case .showing: "eye"
+        case .profiles: "rectangle.stack"
         case .shortcuts: "keyboard"
         case .appearance: "paintpalette"
         }

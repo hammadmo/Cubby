@@ -101,6 +101,17 @@ final class Chevron: NSObject, NSMenuDelegate {
         let bar = menu.addItem(withTitle: "Open Cubby Bar", action: #selector(openBarFromMenu), keyEquivalent: "")
         bar.target = self
         bar.isEnabled = model.hasAccess
+        if !model.profiles.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(.sectionHeader(title: "Profiles"))
+            for profile in model.profiles {
+                let item = menu.addItem(withTitle: profile.name, action: #selector(switchProfile(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = profile.id
+                item.state = model.currentProfile?.id == profile.id ? .on : .off
+                item.isEnabled = model.hasAccess
+            }
+        }
         menu.addItem(.separator())
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(settingsFromMenu), keyEquivalent: ",")
         settings.target = self
@@ -113,6 +124,10 @@ final class Chevron: NSObject, NSMenuDelegate {
 
     @objc private func allowAccess() { openPermission() }
     @objc private func openBarFromMenu() { toggleBar?() }
+    @objc private func switchProfile(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        Task { await model.switchToProfile(id) }
+    }
     @objc private func settingsFromMenu() { openSettings() }
     @objc private func toggleFromMenu() {
         Task { await model.toggle() }
