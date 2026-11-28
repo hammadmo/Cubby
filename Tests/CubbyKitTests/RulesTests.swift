@@ -73,7 +73,7 @@ func applicationsFolder(_ path: String, expected: Bool) {
     ]
     let remembered = ["gone.app": AppRule(bundleID: "gone.app", name: "Gone", section: .hidden)]
     let apps = Inventory.apps(from: icons, rules: remembered, me: me)
-    #expect(apps.map(\.name) == ["Gone", "Battery Helper", "Stats Meter", "Mystery", "Tailscale"])
+    #expect(apps.map(\.name) == ["Battery Helper", "Gone", "Mystery", "Stats Meter", "Tailscale"])
     #expect(apps.first { $0.name == "Battery Helper" }?.canStayShown == false)
     #expect(apps.first { $0.name == "Tailscale" }?.canStayShown == true)
     #expect(apps.first { $0.name == "Mystery" }?.canStayShown == false)

@@ -221,7 +221,7 @@ Acceptance:
 - [unit] Only a change of side since Cubby last looked counts, so a section picked in Settings isn't overridden by where the icon sits.
 - [unit] Only icons that are drawn count: Always Hidden apps while showing, and apps outside /Applications while a list is held, report stale positions.
 - [self] Dragging Stats right makes it Shown; dragging Weather left makes it Hidden; a later Settings change wins.
-- [manual] On this Mac, ⌘-drag an app in /Applications past the chevron and click the chevron: its section follows. Result 2026-11-27: Tailscale dragged left became Hidden. Stats Meter showed the limits: it was already right of the chevron at the first look, and it runs from a build folder, so it hides anyway.
+- [manual] On this Mac, ⌘-drag an app in /Applications past the chevron and click the chevron: its section follows. Result 2026-11-27: Tailscale dragged left became Hidden. An app already right of the chevron at the first look needs one drag back and forth before its side counts.
 UX:
 - Flow: show apps → ⌘-drag an icon past the chevron → click the chevron (or wait for Hide again after) → the app has its new section. Way back: drag it back, or pick the section in Settings (⌘Z there).
 - Surface: the real menu bar (no Cubby UI).
@@ -333,7 +333,7 @@ Acceptance:
 - [unit] The detector compares AX title and description per icon, read every 3 seconds (1 s timer slack) only while apps are hidden, only for checked apps. A change shows the app for 5 seconds, then the app gets a 60-second cooldown.
 - [self] A fake icon with a changing description is shown once, then held off by the cooldown.
 - [snap] Hover help: "Works for icons that show text, like counts or status. Icons that only change their picture can't be detected."
-- Note 2026-11-27: some apps drop their icons from Accessibility while hidden (seen in M3); for those, nothing can be read and they never show. Stats Meter keeps its icons and works.
+- Note 2026-11-27: some apps drop their icons from Accessibility while hidden (seen in M3); for those, nothing can be read and they never show. A system stats app that keeps its icons works.
 UX:
 - Flow: Settings › Apps → a Hidden app's "Show When It Changes" checkbox → when its icon text changes, the app shows in the menu bar for 5 seconds. Way back: uncheck it.
 - Surface: an inline checkbox in the row (it changes one value).
@@ -413,7 +413,7 @@ Acceptance:
 Status: done
 
 ### S-032 Hide one icon of an app with several icons
-As the user, I hide one of an app's icons (say Stats Meter's Ping) while its other icons stay in the menu bar.
+As the user, I hide one of an app's icons (say a stats app's Ping icon) while its other icons stay in the menu bar.
 Screens: settings-apps-icons
 Depends: S-004
 Result 2026-11-28: probe 7 failed. Item-level calls fail with noConnection even for Cubby's own icon, and other apps' item IDs (random UUIDs) aren't visible. Details in docs/research/menu-bar-hiding.md.
@@ -421,7 +421,7 @@ Was blocked by: probe 7. macOS 27's allow-list takes bundle ids only. MenuBarCli
 Acceptance:
 - [manual] Probe 7 hides one item by ID from a signed app in /Applications on 27.2.1 and brings it back. If it can't, this story and S-033 move to Dropped with the probe result.
 - [unit] Rules gain per-icon sections keyed by app and item ID; an app without per-icon rules keeps hiding as a whole.
-- [self] Hiding Stats Meter's Ping icon leaves its CPU icon in the allow-list's visible set.
+- [self] Hiding a stats app's Ping icon leaves its CPU icon in the allow-list's visible set.
 Status: dropped
 
 ### S-033 Pick sections per icon in Settings › Apps

@@ -21,7 +21,7 @@ The probe is a bundled Obj-C app, signed with the Apple Development identity and
 | 3 | `NSStatusItemSpacing` on 27 | **Pass.** With spacing and selection padding set to 2, a newly launched item shrinks from 38 to 24 pt. It applies only to apps launched afterwards. The defaults were restored after the test. [V] |
 | 5 | Clock while hidden (manual, user clicked) | **Pass.** Notification Center opens from the clock while every app is hidden on 27.2.1. Hidden Bar's clock workaround (#410) is not needed here. [V] user test |
 | 6 | Mic capsule while hidden (manual, Voice Memos/dictation) | **Fail.** The capsule naming the app that uses the mic disappears, leaving only the dot in the screen corner. Cubby must show all apps when capture starts (S-013). [V] user test |
-| 4 | Detect changes in hidden items | **Partial pass.** With Accessibility only (no Screen Recording), AX attributes of *hidden* items keep updating: Stats Meter's CPU and network descriptions changed 9 times in 8 s. Image comparison was not tested because Cubby avoids Screen Recording. [V] |
+| 4 | Detect changes in hidden items | **Partial pass.** With Accessibility only (no Screen Recording), AX attributes of *hidden* items keep updating: a system stats app's CPU and network descriptions changed 9 times in 8 s. Image comparison was not tested because Cubby avoids Screen Recording. [V] |
 
 Gotchas found:
 - This Mac has **no notch** (1680×1050, zero top inset). Icons "under the notch" were really pushed behind the front app's menus on a crowded bar. Cubby checks both the notch and the front app's menus before pressing. [V] 2026-11-27
@@ -29,8 +29,8 @@ Gotchas found:
 - Cubby can't always read its own chevron through Accessibility. The status item's own window frame is right on 27 and places the Cubby bar. [V] 2026-11-27
 - AXPress on a menu extra **blocks until its menu closes**. A 0.25 s timeout returns `-25204` (cannot complete) even though the menu opened. Call it off the main thread and ignore that error.
 - The Accessibility grant survived a rebuild because the signing identity stayed the same. Always sign dev builds with the same identity.
-- Stats apps (Stats Meter, iStat) change every second, so show-on-update needs a per-app opt-in plus a cooldown (Thaw uses 45 s).
-- **The app must run from `/Applications`.** `~/Applications` does **not** count. On 27.2.1, Battery Helper (in `~/Applications`) was hidden although it was allowed, and Cubby in `~/Applications` hid its own chevron. Probe 1 only looked like a pass because the probe's own icon sat outside the cropped screenshot. [V] 2026-11-27 (M1 build)
+- System stats apps (like iStat Menus) change every second, so show-on-update needs a per-app opt-in plus a cooldown (Thaw uses 45 s).
+- **The app must run from `/Applications`.** `~/Applications` does **not** count. On 27.2.1, a battery app in `~/Applications` was hidden although it was allowed, and Cubby in `~/Applications` hid its own chevron. Probe 1 only looked like a pass because the probe's own icon sat outside the cropped screenshot. [V] 2026-11-27 (M1 build)
 
 ## Findings
 
@@ -111,7 +111,7 @@ Patterns:
 7. **Distribution:** a direct build, not the App Store, because of the private framework and no sandbox. Expect breakage on OS updates, so keep the engine behind one protocol. [V]
 
 ## Open questions
-- Shown apps installed outside /Applications (Battery Helper, Usage Tracker, dev builds) hide whenever Cubby hides. Settings labels them. Is there a way to keep them? [U]
+- Shown apps installed outside /Applications (apps in ~/Applications, dev builds) hide whenever Cubby hides. Settings labels them. Is there a way to keep them? [U]
 - The engine is default-deny: any app missing from the allow-list is hidden, including apps Cubby has never seen. The allow-list must include every running app with no rule. [V] probe 1
 - Can the mic/camera capsule be kept with a system item id instead of showing all apps? [U]
 - Does the assertion survive sleep/wake, display changes, or a MenuBarAgent restart? [U] (S-011)

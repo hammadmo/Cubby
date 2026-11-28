@@ -164,7 +164,7 @@ public extension AllowList {
 
 /// macOS 27 only applies the allow-list to apps in /Applications. An app
 /// anywhere else, ~/Applications included, is hidden even when it is allowed
-/// (seen with Battery Helper in ~/Applications on 27.2.1).
+/// (seen with a battery app in ~/Applications on 27.2.1).
 public enum ApplicationsFolder {
     public static func contains(_ path: String) -> Bool {
         (path as NSString).standardizingPath.hasPrefix("/Applications/")

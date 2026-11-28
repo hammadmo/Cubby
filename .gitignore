@@ -9,3 +9,6 @@ xcuserdata/
 
 # Provisioning profiles stay on this Mac (S-037).
 Signing/
+
+# Probe build output
+probes/*/build/

@@ -6,7 +6,7 @@ Cubby tucks menu bar icons away and brings them back with a click, a shortcut, o
 
 ## Install
 
-1. Unzip `Cubby.zip`.
+1. Download `Cubby.zip` from the [latest release](https://github.com/hammadmo/Cubby/releases/latest) and unzip it.
 2. Drag **Cubby** into your **Applications** folder (`/Applications`).
    - It must be `/Applications`, not the Applications folder inside your home folder: macOS only lets Cubby hide icons for apps there.
    - If you open Cubby from anywhere else, it offers to show itself in Finder so you can move it.
