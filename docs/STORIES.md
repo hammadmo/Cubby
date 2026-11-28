@@ -477,7 +477,8 @@ UX:
 - Flow: Settings › Profiles → Open Focus Settings → a Focus → Add Filter → Cubby → pick a profile. The choice lives in the Focus, as with Apple's own filters.
 - Surface: System Settings' Focus Filters (where macOS puts them); Cubby only links there.
 - Words: filter title "Set Cubby Profile"; "Switch with a Focus", "Open Focus Settings".
-Status: doing
+- Result 2026-11-28: confirmed on this Mac. Add Filter lists Cubby with the profiles; Do Not Disturb on switched profiles and off switched back.
+Status: done
 
 ### S-037 Sync sections across Macs with iCloud
 As the user, I sort my apps on one Mac and my other Mac picks up the same sections.

@@ -140,4 +140,4 @@ The framework's own classes (listed with the ObjC runtime, `class_getImageName` 
 - **Focus Filter (App Intents `SetFocusFilterIntent`)**: the user adds Cubby's filter to a Focus and picks a profile. macOS calls `perform()` with that profile when the Focus starts, and with none when it ends. [K]
   - SwiftPM writes the compiler's `.swiftconstvalues` but not `Metadata.appintents`.
   - `build.sh` runs `xcrun appintentsmetadataprocessor` itself, so Cubby stays a Swift package (no Xcode project). [V] metadata lists CubbyFocusFilter and ProfileEntity
-  - Whether System Settings lists the filter from a direct build is the manual check in S-036. [U]
+  - System Settings lists Cubby's filter from this direct build, and Do Not Disturb on and off switched profiles both ways. [V] 2026-11-28
