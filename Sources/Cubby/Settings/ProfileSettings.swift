@@ -1,3 +1,4 @@
+import AppKit
 import CubbyKit
 import SwiftUI
 
@@ -26,6 +27,18 @@ struct ProfileSettings: View {
                 }
             } footer: {
                 Text("Switching to a profile sets the section of every app it remembers. Apps it doesn't know keep theirs.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Switch with a Focus") {
+                    Button("Open Focus Settings") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            } footer: {
+                Text("In a Focus, choose Add Filter › Cubby and pick a profile. Cubby switches to it while the Focus is on, and back when it ends.")
                     .foregroundStyle(.secondary)
             }
             Section {

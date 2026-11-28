@@ -46,6 +46,25 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   fi
   cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
 fi
+# App Intents metadata (the Focus Filter in System/FocusFilter.swift). SwiftPM
+# writes the compiler's const values but not Metadata.appintents, so run the
+# step Xcode would run. macOS reads it from Contents/Resources.
+consts=$(find "$scratch/out/Intermediates.noindex/$name.build" -ipath "*/${config}/*" -name "*.swiftconstvalues" 2>/dev/null; true)
+if [[ -z "$consts" ]]; then
+  echo "warning: no .swiftconstvalues found; the Focus Filter won't appear"
+else
+  meta_tmp=$(mktemp -d)
+  find "$here/Sources/$name" -name '*.swift' > "$meta_tmp/sources.txt"
+  print -l ${(f)consts} > "$meta_tmp/consts.txt"
+  xcrun appintentsmetadataprocessor --output "$app/Contents/Resources" \
+    --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" --module-name "$name" \
+    --sdk-root "$(xcrun --sdk macosx --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
+    --platform-family macOS --deployment-target 26.0 --target-triple arm64-apple-macos26.0 \
+    --source-file-list "$meta_tmp/sources.txt" --swift-const-vals-list "$meta_tmp/consts.txt" --force 2>&1 \
+    | grep -iE "error" || true
+  rm -rf "$meta_tmp"
+  [[ -d "$app/Contents/Resources/Metadata.appintents" ]] || echo "warning: no App Intents metadata (Focus Filter won't appear)"
+fi
 xattr -cr "$app"
 codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"

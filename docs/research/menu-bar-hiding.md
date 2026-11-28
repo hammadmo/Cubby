@@ -133,3 +133,11 @@ The framework's own classes (listed with the ObjC runtime, `class_getImageName` 
 - Every call from a signed app, run from `~/Applications` or `/Applications`, fails with `MenuBarItemClientSessionError.noConnection`. That includes highlighting the app's *own* icon by its real ID, and a made-up ID. Only the menu bar's host can connect. [V] CubbyProbe `highlight`
 - Item IDs are random per-icon scene UUIDs (`NSSceneStatusItem._sceneIdentifier`, e.g. `ED39337E-…`). Other apps' icons don't expose them through Accessibility: there is no AXIdentifier, only role, frame, title, and AXPress. [V] CubbyProbe `attrs`, `ownid`
 - `setItems:` and `setGloballyHidden:` weren't called, since they could wipe or hide the whole menu bar.
+
+## Reading the Focus (S-036, 2026-11-28)
+- `INFocusStatusCenter`: authorization was granted (status 3), but `isFocused` stayed `0` for a minute while Do Not Disturb was turned on and off. macOS only shares Focus status with apps the user allows per Focus ("Share Focus Status"), which is aimed at messaging apps. It isn't usable for Cubby. [V] CubbyProbe `focus`
+- The Focus database (`~/Library/DoNotDisturb/DB`): "Operation not permitted" without Full Disk Access. Rejected. [V]
+- **Focus Filter (App Intents `SetFocusFilterIntent`)**: the user adds Cubby's filter to a Focus and picks a profile. macOS calls `perform()` with that profile when the Focus starts, and with none when it ends. [K]
+  - SwiftPM writes the compiler's `.swiftconstvalues` but not `Metadata.appintents`.
+  - `build.sh` runs `xcrun appintentsmetadataprocessor` itself, so Cubby stays a Swift package (no Xcode project). [V] metadata lists CubbyFocusFilter and ProfileEntity
+  - Whether System Settings lists the filter from a direct build is the manual check in S-036. [U]

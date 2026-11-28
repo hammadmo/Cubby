@@ -407,6 +407,25 @@ enum SelfTest {
         check("S-035 Rename trims the name", model.profiles.first { $0.id == work.id }?.name == "Deep Work")
         model.deleteProfile(presenting.id)
         check("S-035 Delete removes it and clears current", model.profiles.count == 1 && model.currentProfile == nil)
+        // S-036
+        await model.switchToProfile(work.id)
+        let beforeStats = model.state.section(of: "com.example.stats")
+        let deepWork = model.addProfile(named: "Focus Profile")
+        if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) { await model.setSection(.alwaysHidden, for: stats) }
+        model.updateCurrentProfile()
+        await model.switchToProfile(work.id)
+        await model.focusChanged(to: deepWork.id)
+        check("S-036 a Focus switches to its profile", model.currentProfile?.id == deepWork.id
+              && model.state.section(of: "com.example.stats") == .alwaysHidden)
+        await model.focusChanged(to: nil)
+        check("S-036 when the Focus ends, the profile from before comes back", model.currentProfile?.id == work.id
+              && model.state.section(of: "com.example.stats") == beforeStats && model.state.beforeFocus == nil)
+        model.updateState { $0.currentProfile = nil }
+        await model.focusChanged(to: deepWork.id)
+        await model.focusChanged(to: nil)
+        check("S-036 with no profile current before, the exact sections come back",
+              model.currentProfile == nil && model.state.section(of: "com.example.stats") == beforeStats)
+        model.deleteProfile(deepWork.id)
         model.deleteProfile(work.id)
     }
 

@@ -13,6 +13,9 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         self.sections = sections
     }
 
+    /// Stands for "no profile was current" in beforeFocus.
+    public static let noneID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
     /// A profile of how the apps are sorted right now.
     public static func capture(name: String, from rules: [String: AppRule]) -> Profile {
         Profile(name: name, sections: rules.mapValues(\.section))

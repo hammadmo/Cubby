@@ -77,13 +77,16 @@ public struct CubbyState: Codable, Equatable, Sendable {
     /// Saved sets of sections, and the one switched to last.
     public var profiles: [Profile] = []
     public var currentProfile: UUID?
+    /// How apps were sorted before a Focus switched profiles (its id is the
+    /// profile that was current, or Profile.noneID), restored when the Focus ends.
+    public var beforeFocus: Profile?
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover, profiles, currentProfile
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover, profiles, currentProfile, beforeFocus
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -101,6 +104,7 @@ public struct CubbyState: Codable, Equatable, Sendable {
         showOnHover = try c.decodeIfPresent(Bool.self, forKey: .showOnHover) ?? false
         profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
         currentProfile = try c.decodeIfPresent(UUID.self, forKey: .currentProfile)
+        beforeFocus = try c.decodeIfPresent(Profile.self, forKey: .beforeFocus)
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }

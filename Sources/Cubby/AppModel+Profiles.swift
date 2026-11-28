@@ -49,6 +49,30 @@ extension AppModel {
         await apply()
     }
 
+    /// A Focus with Cubby's filter turned on (with its profile) or off (nil):
+    /// switch to the Focus's profile, and back to the one before when it ends.
+    func focusChanged(to profile: UUID?) async {
+        if let profile {
+            if state.beforeFocus == nil {
+                updateState { state in
+                    var before = Profile.capture(name: "Before Focus", from: state.rules)
+                    before.id = state.currentProfile ?? Profile.noneID
+                    state.beforeFocus = before
+                }
+            }
+            await switchToProfile(profile)
+        } else if let before = state.beforeFocus {
+            updateState { state in
+                state.rules = before.applied(to: state.rules)
+                state.currentProfile = before.id == Profile.noneID ? nil : before.id
+                state.beforeFocus = nil
+            }
+            log.notice("profile: Focus ended, restored the sections from before")
+            watchForChanges()
+            await apply()
+        }
+    }
+
     /// Saves the current sections into the current profile (after editing them in Settings).
     func updateCurrentProfile() {
         guard let id = state.currentProfile else { return }

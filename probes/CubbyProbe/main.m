@@ -10,6 +10,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <dlfcn.h>
 #import <objc/message.h>
+#import <Intents/Intents.h>
 
 static NSString *gLogPath;
 static CFAbsoluteTime gStart;
@@ -154,6 +155,7 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
         else if ([mode isEqual:@"watch"]) [self watch:arg ? arg.doubleValue : 60];
         else if ([mode isEqual:@"except"]) [self except:arg];
         else if ([mode isEqual:@"attrs"]) [self attrs:arg];
+        else if ([mode isEqual:@"focus"]) [self focus:arg ? arg.doubleValue : 40];
         else if ([mode isEqual:@"ownid"]) [self ownID];
         else if ([mode isEqual:@"highlight"]) [self highlight:arg];
     });
@@ -220,6 +222,24 @@ static NSDictionary *Snapshot(AXUIElementRef el) {
             });
         });
     });
+}
+
+// S-036: what INFocusStatusCenter tells a third-party app about Focus.
+- (void)focus:(double)secs {
+    INFocusStatusCenter *center = INFocusStatusCenter.defaultCenter;
+    L(@"authorization before: %ld", (long)center.authorizationStatus);
+    [center requestAuthorizationWithCompletionHandler:^(INFocusStatusAuthorizationStatus status) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            L(@"authorization after request: %ld (3 = authorized)", (long)status);
+            __block NSNumber *last = nil;
+            [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) {
+                NSNumber *now = center.focusStatus.isFocused;
+                if (![now isEqual:last]) L(@"isFocused = %@", now ?: @"nil");
+                last = now;
+            }];
+            [self quitAfter:secs];
+        });
+    }];
 }
 
 // Probe 7: every AX attribute of an app's first menu bar icon.

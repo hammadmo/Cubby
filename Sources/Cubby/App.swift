@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        FocusBridge.model = model
         watchWorkspace()
         HotKeys.shared.onPress = { [weak self] action in
             guard let self else { return }

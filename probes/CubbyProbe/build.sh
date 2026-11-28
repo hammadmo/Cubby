@@ -6,7 +6,7 @@ set -euo pipefail
 cd "${0:A:h}"
 APP=build/CubbyProbe.app
 rm -rf build && mkdir -p $APP/Contents/MacOS
-clang -fobjc-arc -O1 -mmacosx-version-min=27.0 -framework AppKit -framework ApplicationServices \
+clang -fobjc-arc -O1 -mmacosx-version-min=27.0 -framework AppKit -framework ApplicationServices -framework Intents \
   main.m -o $APP/Contents/MacOS/CubbyProbe
 cat > $APP/Contents/Info.plist <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -18,6 +18,7 @@ cat > $APP/Contents/Info.plist <<'PLIST'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>LSUIElement</key><true/>
+  <key>NSFocusStatusUsageDescription</key><string>CubbyProbe checks whether a Focus is on.</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>
 </dict></plist>
 PLIST

@@ -463,14 +463,21 @@ UX:
 Status: done
 
 ### S-036 Switch profiles with a Focus
-As the user, I link a profile to a Focus (say Do Not Disturb → Presenting), and Cubby switches when that Focus turns on and back when it turns off.
+As the user, I add Cubby's filter to a Focus in System Settings and pick a profile (say Do Not Disturb → Presenting). Cubby switches when that Focus turns on, and back when it turns off.
 Screens: settings-profiles
 Depends: S-035
+Research 2026-11-28 (docs/research/menu-bar-hiding.md, "Reading the Focus"): INFocusStatusCenter stayed "off" while Do Not Disturb was on, so the Focus can't be read directly. A Focus Filter (App Intents) works; macOS calls it with the chosen profile.
 Acceptance:
-- [manual] Check how a third-party app learns the current Focus on 27.2.1 (INFocusStatusCenter gives only on or off; a Focus Filter App Intent names the Focus). Write the result in the research file before building.
-- [snap] Each profile row has a "Use during" menu listing the user's Focuses (or "Any Focus" when only on and off is available).
-- [self] A simulated Focus change switches the profile and switches back when it ends.
-Status: todo
+- [unit] Turning a Focus on saves how apps are sorted (and which profile was current), then switches; turning it off restores exactly that, even when no profile was current.
+- [self] Focus on switches to its profile; Focus off restores the one before. With no profile before, the exact sections come back.
+- [manual] `build.sh` writes Metadata.appintents (CubbyFocusFilter, ProfileEntity) into Cubby.app, so System Settings › Focus › Focus Filters › Add Filter lists Cubby with this Mac's profiles.
+- [manual] Turning Do Not Disturb on switches to its profile, and turning it off switches back.
+- [snap] Settings › Profiles has "Switch with a Focus" with "Open Focus Settings" and a line on how to add the filter.
+UX:
+- Flow: Settings › Profiles → Open Focus Settings → a Focus → Add Filter → Cubby → pick a profile. The choice lives in the Focus, as with Apple's own filters.
+- Surface: System Settings' Focus Filters (where macOS puts them); Cubby only links there.
+- Words: filter title "Set Cubby Profile"; "Switch with a Focus", "Open Focus Settings".
+Status: doing
 
 ### S-037 Sync sections across Macs with iCloud
 As the user, I sort my apps on one Mac and my other Mac picks up the same sections.
