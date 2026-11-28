@@ -38,7 +38,7 @@ Benefits: locality, since each timed feature lives in one file with its knobs. `
 Proof of same behavior: the 103 self-test checks (S-024 and S-034 included), 51 unit tests, the General and Showing snapshots, and an idle CPU sample with hover on (0.1%, from the M7 measurement).
 Plan: (1) move Show When It Changes into `ChangeWatch`, switch callers, run the proof, commit; (2) the same for `HoverReveal`.
 
-## The self-test in one file per milestone  [Worth exploring]
+## The self-test in one file per milestone  [Worth exploring, done 2026-11-28]
 
 Files: Sources/Cubby/SelfTest.swift (572 lines)
 Signal: close to the 600-line mark; 18 commits; every new story appends to it.
@@ -84,3 +84,5 @@ Signal: the same kind of failure (bar keyboard checks) in two of three runs of u
 Proposal: let the self-test wait for the bar's background refresh. Either `CubbyBar.show()` returns the refresh task, or the test awaits `model.refresh()` itself after `show()` with the bar's refresh turned off.
 Proof: ten self-test runs in a row, all 103/103.
 Result: the cause was input from the person at the Mac, not only the refresh race. The test bar took key focus and watched global clicks. Fixed with `CubbyBar.takesFocus` (off in test runs), and the self-test now awaits `show()`'s refresh. Ten runs: 103/103 each, with typing and clicking during the runs. See docs/FIXLOG.md.
+
+Self-test split (2026-11-28): `Sources/Cubby/SelfTest/` now holds `SelfTest.swift` (runner, `check`, `finish`, 67 lines) and `SelfTest+Core` (163), `+Bar` (172), `+System` (73), and `+M7` (115). The output is identical to the baseline: the same 103 lines, in the same order.
