@@ -24,21 +24,30 @@ final class CubbyBar {
     var isOpen: Bool { panel?.isVisible == true }
     var nsWindow: NSWindow? { panel }
 
-    func toggle() { isOpen ? close() : show() }
+    func toggle() { if isOpen { close() } else { show() } }
+
+    /// Whether the bar takes keyboard focus and watches clicks and keys outside it.
+    /// Test runs turn this off: the self-test sends keys to the panel directly, and
+    /// the person at the Mac must not type or click into a test's bar.
+    var takesFocus = !Store.isOverridden
 
     /// Opens the bar. From a shortcut, the first app is selected for the arrow keys.
-    func show(selectFirst: Bool = false) {
+    /// Returns the background refresh, so a caller (the self-test) can wait for it.
+    @discardableResult
+    func show(selectFirst: Bool = false) -> Task<Void, Never> {
         selection.query = ""
         selection.bundle = selectFirst ? orderedApps.first?.bundleID : nil
         let panel = self.panel ?? makePanel()
         self.panel = panel
         place(panel)
         panel.orderFrontRegardless()
-        panel.makeKey()
-        watchForDismissal()
+        if takesFocus {
+            panel.makeKey()
+            watchForDismissal()
+        }
         log.notice("bar show at \(NSStringFromRect(panel.frame), privacy: .public) key=\(panel.isKeyWindow) chevronX=\(self.model.chevronX ?? -1)")
         // Refresh the list (new apps, quit apps) while the bar is open.
-        Task {
+        return Task {
             await model.refresh()
             // SwiftUI lays out the new list on the next pass; measure after it.
             try? await Task.sleep(for: .milliseconds(50))

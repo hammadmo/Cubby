@@ -79,7 +79,8 @@ Considered, not recommended:
 - S-024 failed once after step 1. Its sampling window was too tight: a 20 ms sample inside a 50 ms reveal. It now samples at 120 ms inside a 300 ms reveal.
 
 ## Next candidate (new)
-### Make the Cubby bar self-test deterministic  [Strong]
+### Make the Cubby bar self-test deterministic  [Strong, done 2026-11-28]
 Signal: the same kind of failure (bar keyboard checks) in two of three runs of unchanged code.
 Proposal: let the self-test wait for the bar's background refresh. Either `CubbyBar.show()` returns the refresh task, or the test awaits `model.refresh()` itself after `show()` with the bar's refresh turned off.
 Proof: ten self-test runs in a row, all 103/103.
+Result: the cause was input from the person at the Mac, not only the refresh race. The test bar took key focus and watched global clicks. Fixed with `CubbyBar.takesFocus` (off in test runs), and the self-test now awaits `show()`'s refresh. Ten runs: 103/103 each, with typing and clicking during the runs. See docs/FIXLOG.md.
