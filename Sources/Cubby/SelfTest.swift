@@ -521,10 +521,10 @@ enum SelfTest {
         await model.setMode(.hiding)
         var text = "CPU 10%"
         var clock = Date(timeIntervalSince1970: 1_000)
-        model.iconTexts = { _ in [text] }
+        model.changes.texts = { _ in [text] }
         model.now = { clock }
-        model.revealFor = .milliseconds(50)
-        await model.checkForChanges()
+        model.changes.revealFor = .milliseconds(50)
+        await model.changes.check()
         check("S-024 the first look only sets a baseline", fake.lastActivated?.contains("com.example.stats") == false)
         text = "CPU 90%"
         clock.addTimeInterval(2)
@@ -533,14 +533,14 @@ enum SelfTest {
             try? await Task.sleep(for: .milliseconds(20))
             shownDuring = fake.lastActivated?.contains("com.example.stats") == true
         }
-        await model.checkForChanges()
+        await model.changes.check()
         await watcher.value
         check("S-024 a text change shows the app for a moment", shownDuring)
         check("S-024 then it hides again", fake.lastActivated?.contains("com.example.stats") == false)
         text = "CPU 50%"
         clock.addTimeInterval(10)
         let before = fake.log.count
-        await model.checkForChanges()
+        await model.changes.check()
         check("S-024 the cooldown holds off the next change", fake.log.count == before)
     }
 

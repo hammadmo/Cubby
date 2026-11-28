@@ -45,7 +45,7 @@ extension AppModel {
             state.currentProfile = id
         }
         log.notice("profile: switched to \(profile.name, privacy: .public)")
-        watchForChanges()
+        changes.restart()
         await apply()
     }
 
@@ -68,7 +68,7 @@ extension AppModel {
                 state.beforeFocus = nil
             }
             log.notice("profile: Focus ended, restored the sections from before")
-            watchForChanges()
+            changes.restart()
             await apply()
         }
     }

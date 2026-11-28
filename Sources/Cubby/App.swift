@@ -77,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         model.registerShortcuts()
-        model.watchForChanges()
+        model.changes.restart()
         let hover = HoverWatcher(model: model)
         self.hover = hover
         model.onHoverSettingChange = { hover.setEnabled($0) }
