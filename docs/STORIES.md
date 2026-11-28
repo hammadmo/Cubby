@@ -459,7 +459,8 @@ UX:
 - Surface: a Settings tab (a place people come back to); Delete asks in a confirmation dialog.
 - States: no profiles shows "No Profiles" with Add Profile.
 - Words: "Add Profile", "Switch", "Current", "Update “Name” With Current Sections", "Delete “Name”?".
-Status: doing
+- Result 2026-11-28: confirmed working on this Mac. Snapshot: settings-profiles-*.png.
+Status: done
 
 ### S-036 Switch profiles with a Focus
 As the user, I link a profile to a Focus (say Do Not Disturb → Presenting), and Cubby switches when that Focus turns on and back when it turns off.
