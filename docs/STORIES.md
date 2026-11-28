@@ -488,7 +488,11 @@ Acceptance:
 - [unit] Merging takes the newest change per app, so a Mac that was offline doesn't overwrite newer sections.
 - [snap] Settings › General has "Sync sections with iCloud", off by default.
 - [manual] A change on one Mac appears on the other within a minute.
-Status: todo
+- Research 2026-11-28: a Developer ID profile for com.idrmido.cubby (iCloud on) in Signing/ lets the direct build use key-value storage. `Cubby --icloud-probe`: launch allowed, signed in, synchronize() true, value kept across runs. build.sh embeds the profile and signs with Developer ID only when Signing/ has one.
+UX:
+- Flow: Settings › General → "Sync sections with iCloud" → this Mac publishes its sections and takes newer ones from other Macs. Way back: turn it off (sections stay as they are).
+- Surface: an inline toggle; problems show in red under it ("Sign in to iCloud in System Settings to sync sections.", "Unable to use iCloud in this copy of Cubby.").
+Status: doing
 
 ## Later
 - Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). Probe 8 would settle it, but probe 7 suggests the item APIs are reserved for the menu bar's host.

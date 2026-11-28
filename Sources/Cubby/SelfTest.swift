@@ -30,6 +30,7 @@ enum SelfTest {
             await runSpacing(model: model)
             await runHover(model: model)
             await runProfiles(model: model, fake: fake)
+            await runICloud(model: model)
             if ProcessInfo.processInfo.environment["CUBBY_REAL_ENGINE"] == "1" { await runRealEngine() }
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -383,6 +384,42 @@ enum SelfTest {
               GeneralSettings.version.hasPrefix("Cubby 1.0 (") && !GeneralSettings.version.contains("?"))
         model.login.error = nil
         model.login.state = .off
+    }
+
+    private static func runICloud(model: AppModel) async {
+        // S-037 (an in-memory store stands in for iCloud)
+        model.useSampleApps(SeedData.icons, rules: SeedData.rules)
+        await model.refresh()
+        var cloud: Data?
+        let sync = ICloudSync(model: model)
+        sync.read = { cloud }
+        sync.write = { cloud = $0; return true }
+        sync.signedIn = { true }
+        sync.pushDelay = .milliseconds(20)
+        model.iCloud = sync
+        model.onSaved = { sync.schedulePush() }
+        await model.setSyncWithICloud(true)
+        check("S-037 turning sync on publishes this Mac's sections", cloud.flatMap(SectionSync.decode)?["com.example.stats"]?.section == .hidden)
+        check("S-037 the setting is saved", CubbyState.load(from: Store.url).syncWithICloud)
+        if let clip = model.apps.first(where: { $0.bundleID == "com.example.clipboard" }) { await model.setSection(.alwaysHidden, for: clip) }
+        try? await Task.sleep(for: .milliseconds(100))
+        let published = cloud.flatMap(SectionSync.decode)?["com.example.clipboard"]
+        check("S-037 a section change is stamped and published", published?.section == .alwaysHidden && published?.changedAt ?? .distantPast > Date(timeIntervalSince1970: 0))
+        // Another Mac changed Stats later; an offline Mac sends an old Weather change.
+        var remote = cloud.flatMap(SectionSync.decode) ?? [:]
+        remote["com.example.stats"] = SyncedApp(name: "Stats", section: .shown, changedAt: model.now().addingTimeInterval(3_600))
+        remote["com.example.weather"] = SyncedApp(name: "Weather Strip", section: .alwaysHidden, changedAt: .distantPast)
+        cloud = SectionSync.encode(remote)
+        await sync.pull()
+        check("S-037 a newer change from another Mac is applied", model.state.section(of: "com.example.stats") == .shown)
+        check("S-037 an older change from an offline Mac is ignored", model.state.section(of: "com.example.weather") == .shown)
+        sync.signedIn = { false }
+        await model.setSyncWithICloud(false)
+        await model.setSyncWithICloud(true)
+        check("S-037 without an iCloud account it says so", sync.problem?.contains("Sign in to iCloud") == true)
+        await model.setSyncWithICloud(false)
+        model.iCloud = nil
+        model.onSaved = nil
     }
 
     private static func runProfiles(model: AppModel, fake: FakeVisibility) async {

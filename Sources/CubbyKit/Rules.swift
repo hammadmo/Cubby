@@ -80,13 +80,17 @@ public struct CubbyState: Codable, Equatable, Sendable {
     /// How apps were sorted before a Focus switched profiles (its id is the
     /// profile that was current, or Profile.noneID), restored when the Focus ends.
     public var beforeFocus: Profile?
+    /// Sync sections with iCloud. Off by default.
+    public var syncWithICloud: Bool = false
+    /// When each app's section last changed on this Mac, for merging with iCloud.
+    public var sectionStamps: [String: Date] = [:]
 
     public static let hideAgainChoices = [0, 5, 10, 30, 60]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover, profiles, currentProfile, beforeFocus
+        case rules, newAppsGoTo, mode, hideAgainAfter, showAllOnCapture, sides, chevronOpensBar, toggleShortcut, barShortcut, showOnHover, profiles, currentProfile, beforeFocus, syncWithICloud, sectionStamps
     }
 
     /// Every key is optional, so a file from an older Cubby keeps its rules.
@@ -105,6 +109,8 @@ public struct CubbyState: Codable, Equatable, Sendable {
         profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
         currentProfile = try c.decodeIfPresent(UUID.self, forKey: .currentProfile)
         beforeFocus = try c.decodeIfPresent(Profile.self, forKey: .beforeFocus)
+        syncWithICloud = try c.decodeIfPresent(Bool.self, forKey: .syncWithICloud) ?? false
+        sectionStamps = try c.decodeIfPresent([String: Date].self, forKey: .sectionStamps) ?? [:]
     }
 
     public func section(of bundleID: String) -> MenuSection? { rules[bundleID]?.section }

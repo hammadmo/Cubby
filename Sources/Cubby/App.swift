@@ -9,6 +9,7 @@ import SwiftUI
 //   APP_SEED=1 Cubby           use sample apps instead of the real menu bar (tools/snap.sh)
 //   Cubby --selftest           run the self-test and quit with 0 or 1 (tools/selftest.sh)
 //   CUBBY_REAL_ENGINE=1        with --selftest, also hold and release a real allow-list
+//   Cubby --icloud-probe       check that this build may use iCloud key-value storage, then quit
 //   APP_ACCENT=<id> Cubby      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_GRID=1 Cubby           draw the grid and the layout probes over each window
 
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        if CommandLine.arguments.contains("--icloud-probe") { ICloudProbe.run(); return }
         NSApp.mainMenu = MainMenu.make()
         let testRun = Store.isOverridden
         if !testRun, !FolderCheck.passes() { return }
@@ -62,6 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         FocusBridge.model = model
+        let iCloud = ICloudSync(model: model)
+        model.iCloud = iCloud
+        model.onSaved = { [weak iCloud] in iCloud?.schedulePush() }
+        if model.state.syncWithICloud { Task { await iCloud.setEnabled(true) } }
         watchWorkspace()
         HotKeys.shared.onPress = { [weak self] action in
             guard let self else { return }

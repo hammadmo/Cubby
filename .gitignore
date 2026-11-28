@@ -6,3 +6,6 @@ xcuserdata/
 .DS_Store
 .env*
 /shots/
+
+# Provisioning profiles stay on this Mac (S-037).
+Signing/

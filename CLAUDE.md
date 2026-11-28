@@ -50,3 +50,8 @@ The bama plugin has a skill for each step: `mac-design` (design rules),
 ## Git
 
 - Commit after each working change, with a message that says what the user can now do.
+
+## Signing and iCloud
+
+- `Signing/` (not in git) holds the Developer ID provisioning profile for `com.idrmido.cubby`. When it's there, `build.sh` embeds it and signs with Developer ID, the hardened runtime, and `Cubby.entitlements` (iCloud key-value storage). Without it, `build.sh` signs with Apple Development and iCloud sync reports it's unavailable.
+- Changing the signing identity resets Cubby's Accessibility permission once.

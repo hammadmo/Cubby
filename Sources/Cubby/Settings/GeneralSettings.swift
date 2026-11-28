@@ -42,6 +42,18 @@ struct GeneralSettings: View {
             }
         }
         Section {
+            Toggle("Sync sections with iCloud", isOn: Binding(
+                get: { model.state.syncWithICloud },
+                set: { on in Task { await model.setSyncWithICloud(on) } }
+            ))
+            if let problem = model.iCloud?.problem, model.state.syncWithICloud {
+                Text(problem).foregroundStyle(.red)
+            }
+        } footer: {
+            Text("Keeps each app's section the same on every Mac signed in to your Apple Account. The newest change wins.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
             Picker("New apps go to", selection: Binding(
                 get: { model.state.newAppsGoTo },
                 set: { model.setNewAppsGoTo($0) }

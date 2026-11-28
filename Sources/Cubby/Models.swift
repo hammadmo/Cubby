@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var apps: [MenuBarApp] = []
     private(set) var status: HiderStatus = .idle
     var hasAccess: Bool
+    /// Sync sections with iCloud (Settings › General); set by AppDelegate.
+    @ObservationIgnored var iCloud: ICloudSync?
     /// Icon spacing and the Relaunch Apps sheet (Settings › General).
     let spacing = SpacingSettings()
     /// Open at login (Settings › General).
@@ -40,6 +42,10 @@ final class AppModel {
     /// One "second" of Hide again after; the self-test shortens it.
     @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
+    /// The rules as last saved, to find which sections changed (iCloud change times).
+    @ObservationIgnored private var savedRules: [String: AppRule] = [:]
+    /// Told after every save, so Sync sections with iCloud can publish.
+    @ObservationIgnored var onSaved: (() -> Void)?
     /// Where Cubby's chevron sits (Accessibility x), from the last scan.
     @ObservationIgnored private(set) var chevronX: Double?
     /// How many icons each app had when last seen (hidden apps report none).
@@ -59,9 +65,11 @@ final class AppModel {
     init(backend: VisibilityBackend, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
         self.hider = Hider(backend: backend)
         self.storeURL = storeURL
-        self.state = CubbyState.load(from: storeURL)
+        let loaded = CubbyState.load(from: storeURL)
+        self.state = loaded
         self.hasAccess = hasAccess
         self.me = Bundle.main.bundleIdentifier ?? "com.idrmido.cubby"
+        self.savedRules = loaded.rules
     }
 
     var mode: BarMode { state.mode }
@@ -413,6 +421,12 @@ final class AppModel {
         save()
     }
 
+    func setSyncWithICloud(_ on: Bool) async {
+        state.syncWithICloud = on
+        save()
+        await iCloud?.setEnabled(on)
+    }
+
     func setNewAppsGoTo(_ section: MenuSection) {
         state.newAppsGoTo = section
         save()
@@ -465,8 +479,25 @@ final class AppModel {
         save()
     }
 
+    /// Writes the state. Apps whose section changed since the last save get
+    /// this moment as their change time, which Sync sections with iCloud compares.
     private func save() {
+        let stamp = now()
+        for bundle in SectionSync.changedBundles(from: savedRules, to: state.rules) { state.sectionStamps[bundle] = stamp }
+        savedRules = state.rules
         do { try state.save(to: storeURL) } catch { log.error("unable to save \(self.storeURL.path): \(error)") }
+        onSaved?()
+    }
+
+    /// Takes sections merged from iCloud: their change times come from the
+    /// other Mac, so they aren't stamped again.
+    func takeMergedSections(rules: [String: AppRule], stamps: [String: Date]) async {
+        state.rules = rules
+        state.sectionStamps = stamps
+        savedRules = rules
+        save()
+        watchForChanges()
+        await refresh()
     }
 }
 

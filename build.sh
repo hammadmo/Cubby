@@ -66,7 +66,18 @@ else
   [[ -d "$app/Contents/Resources/Metadata.appintents" ]] || echo "warning: no App Intents metadata (Focus Filter won't appear)"
 fi
 xattr -cr "$app"
-codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+# With a Developer ID profile in Signing/ (S-037, iCloud sections), embed it and
+# sign with Developer ID, the hardened runtime, and Cubby.entitlements.
+# Without one, sign as before (no iCloud).
+profile=$(ls "$here"/Signing/*.provisionprofile 2>/dev/null | head -1 || true)
+if [[ -n "$profile" ]]; then
+  identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"' || true)
+  [[ -n "$identity" ]] || { echo "build failed: Signing/ has a profile but no Developer ID Application certificate"; exit 1; }
+  cp "$profile" "$app/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --entitlements "$here/Cubby.entitlements" --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+else
+  codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+fi
 echo "installed $app (signed: ${identity})"
 
 if [[ " $* " == *" --open "* ]]; then
