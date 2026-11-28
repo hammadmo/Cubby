@@ -45,7 +45,7 @@ Signal: close to the 600-line mark; 18 commits; every new story appends to it.
 Proposal: `SelfTest/SelfTest.swift` (runner, `check`, `finish`) plus `SelfTest+Core.swift` (M1–M2), `+Bar.swift` (M3–M4, S-030, S-031), `+System.swift` (M5), and `+M7.swift` as `extension SelfTest`. `check` becomes file-internal.
 Benefits: one story's checks get added in one small file. No behavior change: the same 103 lines of output in the same order.
 
-## The Cubby bar's view in its own file  [Worth exploring]
+## The Cubby bar's view in its own file  [Worth exploring, done 2026-11-28]
 
 Files: Sources/Cubby/CubbyBar.swift (359 lines: the controller, `BarPanel`, `BarSelection`, `BarKey`, `CubbyBarView`, and `BarIcon`)
 Signal: three layers in one file (AppKit panel, key routing, SwiftUI view). Search touched all three.
@@ -86,3 +86,10 @@ Proof: ten self-test runs in a row, all 103/103.
 Result: the cause was input from the person at the Mac, not only the refresh race. The test bar took key focus and watched global clicks. Fixed with `CubbyBar.takesFocus` (off in test runs), and the self-test now awaits `show()`'s refresh. Ten runs: 103/103 each, with typing and clicking during the runs. See docs/FIXLOG.md.
 
 Self-test split (2026-11-28): `Sources/Cubby/SelfTest/` now holds `SelfTest.swift` (runner, `check`, `finish`, 67 lines) and `SelfTest+Core` (163), `+Bar` (172), `+System` (73), and `+M7` (115). The output is identical to the baseline: the same 103 lines, in the same order.
+
+Cubby bar split (2026-11-28): `Sources/Cubby/CubbyBar/` now holds `CubbyBar.swift` (controller, 228 lines), `BarPanel.swift` (panel and key routing, 51), and `CubbyBarView.swift` (the strip and its icons, 98).
+- The self-test output is identical (103 checks, same order).
+- All 8 bar snapshots are the same size.
+- 51 unit tests and the grid lint pass.
+
+One remaining card: the model's dependencies in one struct (Speculative).

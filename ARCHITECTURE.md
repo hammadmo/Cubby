@@ -4,6 +4,10 @@
 
 - `Cubby` (app, main actor): AppKit entry point, chevron, Cubby bar, Settings, and system adapters.
   - `Settings/`: one file per Settings page (Apps, General, Shortcuts), the Relaunch Apps sheet, and the shortcut recorder. `SettingsView.swift` holds only the tabs.
+  - `CubbyBar/`: the Cubby bar.
+    - `CubbyBar.swift`: the controller (show, place, close, open an app, search keys).
+    - `BarPanel.swift`: the panel and its key routing (`BarKey`, `BarSelection`).
+    - `CubbyBarView.swift`: the SwiftUI strip.
   - `SelfTest/`: the in-app self-test (`--selftest`). `SelfTest.swift` is the runner and `check`; one extension file per milestone holds that milestone's checks.
   - `System/`: adapters for Accessibility, the private framework, Carbon hotkeys, login items, and spacing defaults.
 - `CubbyKit` (pure Swift, unit-tested): rules (`AllowList`, `CubbyState`, `Inventory`, `DragSections`, `ChangeDetector`, `IconSpacing`, `Shortcut`) and `Hider`, which holds at most one list behind `VisibilityBackend`.
