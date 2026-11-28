@@ -10,6 +10,9 @@ final class HoverWatcher {
     private var monitors: [Any] = []
     private var activationObserver: NSObjectProtocol?
     private var menusRightEdge: CGFloat?
+    /// Checks the pointer while it is in the zone. While Cubby is the front app,
+    /// macOS doesn't send it moves over other apps' windows, so leaving could go unseen.
+    private var leaveCheck: Timer?
 
     init(model: AppModel) {
         self.model = model
@@ -40,6 +43,8 @@ final class HoverWatcher {
         monitors = []
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         activationObserver = nil
+        leaveCheck?.invalidate()
+        leaveCheck = nil
         model.pointer(inZone: false)
     }
 
@@ -47,7 +52,19 @@ final class HoverWatcher {
         let point = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) || point.y == $0.frame.maxY }) else { return }
         let barHeight = screen.frame.maxY - screen.visibleFrame.maxY
-        model.pointer(inZone: HoverZone.contains(point, screen: screen.frame, barHeight: barHeight, menusRightEdge: menusRightEdge))
+        let inZone = HoverZone.contains(point, screen: screen.frame, barHeight: barHeight, menusRightEdge: menusRightEdge)
+        model.pointer(inZone: inZone)
+        if inZone, leaveCheck == nil {
+            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pointerMoved() }
+            }
+            timer.tolerance = 0.1
+            RunLoop.main.add(timer, forMode: .common)
+            leaveCheck = timer
+        } else if !inZone {
+            leaveCheck?.invalidate()
+            leaveCheck = nil
+        }
     }
 
     /// Where the front app's menus end changes only when another app comes to the front.

@@ -132,14 +132,21 @@ final class AppModel {
         hideAgainTask?.cancel()
         guard state.mode != .hiding, state.hideAgainAfter > 0 else { return }
         let delay = hideAgainUnit * state.hideAgainAfter
+        log.notice("hide again: in \(self.state.hideAgainAfter) s")
         hideAgainTask = Task { [weak self] in
             repeat {
                 try? await Task.sleep(for: delay)
                 if Task.isCancelled { return }
-            } while self?.isMenuBarBusy() == true
+            } while self?.waitingBecauseBusy() == true
             guard let self, self.state.mode != .hiding else { return }
             await self.setMode(.hiding)
         }
+    }
+
+    private func waitingBecauseBusy() -> Bool {
+        let busy = isMenuBarBusy()
+        if busy { log.notice("hide again: menu bar busy, starting over") }
+        return busy
     }
 
     /// Wake, a display change, or a new session: macOS may have dropped the held
@@ -232,6 +239,7 @@ final class AppModel {
     func pointer(inZone: Bool) {
         guard inZone != pointerInZone else { return }
         pointerInZone = inZone
+        log.notice("hover: pointer \(inZone ? "entered" : "left", privacy: .public) (shownByHover=\(self.shownByHover))")
         if inZone {
             guard state.showOnHover, state.mode == .hiding else { return }
             hoverTask = Task { [weak self] in
