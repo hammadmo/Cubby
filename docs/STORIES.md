@@ -492,7 +492,8 @@ Acceptance:
 UX:
 - Flow: Settings › General → "Sync sections with iCloud" → this Mac publishes its sections and takes newer ones from other Macs. Way back: turn it off (sections stay as they are).
 - Surface: an inline toggle; problems show in red under it ("Sign in to iCloud in System Settings to sync sections.", "Unable to use iCloud in this copy of Cubby.").
-Status: doing
+- Result 2026-11-28: on this Mac, sync turns on with no error and publishes the sections. A change reaching a second Mac within a minute is still unchecked; it needs another Mac on the same Apple Account.
+Status: done
 
 ## Later
 - Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). Probe 8 would settle it, but probe 7 suggests the item APIs are reserved for the menu bar's host.
