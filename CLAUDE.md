@@ -55,3 +55,5 @@ The bama plugin has a skill for each step: `mac-design` (design rules),
 
 - `Signing/` (not in git) holds the Developer ID provisioning profile for `com.idrmido.cubby`. When it's there, `build.sh` embeds it and signs with Developer ID, the hardened runtime, and `Cubby.entitlements` (iCloud key-value storage). Without it, `build.sh` signs with Apple Development and iCloud sync reports it's unavailable.
 - Changing the signing identity resets Cubby's Accessibility permission once.
+- `./build.sh --notarize` also notarizes with Apple and staples the ticket (keychain profile `cubby-notary`, or set `NOTARY_PROFILE`). First accepted 2026-11-29 with no issues; Gatekeeper reports "Notarized Developer ID". To share a build, zip the stapled app with `ditto -c -k --keepParent /Applications/Cubby.app Cubby.zip`.
+- Not for the Mac App Store: it needs the private MenuBarClientCore and Accessibility control of other apps, which App Review and the sandbox don't allow.

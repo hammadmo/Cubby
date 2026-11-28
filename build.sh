@@ -7,6 +7,9 @@
 # Usage: ./build.sh            release build, install
 #        ./build.sh --debug    debug build, install
 #        ./build.sh --open     install, then quit the running copy and open the new one
+#        ./build.sh --notarize also notarize with Apple and staple the ticket (needs the
+#                              Developer ID profile in Signing/ and a notarytool keychain
+#                              profile: NOTARY_PROFILE, default "cubby-notary")
 set -euo pipefail
 here=${0:A:h}
 name="Cubby"
@@ -74,11 +77,29 @@ if [[ -n "$profile" ]]; then
   identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"' || true)
   [[ -n "$identity" ]] || { echo "build failed: Signing/ has a profile but no Developer ID Application certificate"; exit 1; }
   cp "$profile" "$app/Contents/embedded.provisionprofile"
-  codesign --force --options runtime --entitlements "$here/Cubby.entitlements" --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+  codesign --force --options runtime --timestamp --entitlements "$here/Cubby.entitlements" --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 else
   codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 fi
 echo "installed $app (signed: ${identity})"
+
+# Notarize: Apple scans the app and issues a ticket, which is stapled to the
+# app so Gatekeeper accepts it on any Mac, even offline.
+if [[ " $* " == *" --notarize "* ]]; then
+  [[ -n "$profile" ]] || { echo "notarize failed: needs the Developer ID profile in Signing/"; exit 1; }
+  notary_profile="${NOTARY_PROFILE:-cubby-notary}"
+  zip="$scratch/$name-notarize.zip"
+  rm -f "$zip"
+  ditto -c -k --keepParent "$app" "$zip"
+  echo "notarizing with keychain profile \"$notary_profile\" (this takes a few minutes)…"
+  if ! xcrun notarytool submit "$zip" --keychain-profile "$notary_profile" --wait --timeout 30m; then
+    echo "notarize failed. For details: xcrun notarytool log <submission id> --keychain-profile $notary_profile"
+    exit 1
+  fi
+  xcrun stapler staple "$app"
+  spctl --assess --type execute -vv "$app" 2>&1 | grep -E "accepted|rejected|source="
+  rm -f "$zip"
+fi
 
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true
