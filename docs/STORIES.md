@@ -438,11 +438,12 @@ Screens: settings-showing
 Depends: S-008
 Acceptance:
 - [snap] Settings › Showing has "Show hidden apps when hovering over the menu bar", off by default.
-- [unit] The pointer has to rest for 0.4 s in the menu bar, right of the front app's menus, before Cubby shows apps; leaving starts Hide again after.
+- [unit] The pointer has to rest for 0.4 s in the menu bar, right of the front app's menus, before Cubby shows apps; leaving starts Hide again after. Cubby samples the pointer 5 times a second (no global event monitor).
 - [self] With a fake pointer stream, a quick pass across the menu bar doesn't show apps; resting does.
 - [manual] CPU stays under 0.5% while the option is on (measured like the M5 performance pass).
 - Note: the toggle and Clicking the chevron and Hide again after live on a new Settings › Showing tab (General had grown past one screen).
-Status: doing
+- Result 2026-11-28: works on this Mac, including with Cubby's Settings in front. CPU with the option on: 0.1% (5 Hz pointer sampling). A global pointer monitor measured 3.3 to 4.3% while the mouse moved and was replaced.
+Status: done
 
 ### S-035 Save the current sections as a profile
 As the user, I save how my apps are sorted as a named profile (say "Work" or "Presenting") and switch between profiles from the chevron menu.
