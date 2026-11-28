@@ -31,8 +31,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             window.delegate = self
             self.window = window
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window?.bringToFront()
         Task { await model.refresh() }
     }
 

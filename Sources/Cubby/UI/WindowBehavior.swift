@@ -75,3 +75,14 @@ private struct WindowHook: NSViewRepresentable {
         }
     }
 }
+
+extension NSWindow {
+    /// Puts a Cubby window in front of every app. Since macOS 14, activation is
+    /// cooperative and a menu bar app's request can lose to the front app, so
+    /// the window is ordered front regardless, then made key once Cubby is active.
+    func bringToFront() {
+        NSApp.activate()
+        orderFrontRegardless()
+        makeKeyAndOrderFront(nil)
+    }
+}

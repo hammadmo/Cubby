@@ -201,6 +201,7 @@ Acceptance:
 - [snap] Settings › General has "Show all apps when the microphone or camera turns on", on by default.
 - [unit] Input-device and camera "running somewhere" changes (CoreAudio, CoreMediaIO) trigger one show. Hiding again while capture continues stays hidden.
 - [manual] Recording in Voice Memos while hidden shows the capsule.
+- [self] When every microphone and camera is off again, apps shown because of them hide again (added 2026-11-29).
 Status: done
 
 ### S-014 Keep the ⌘-drag order through hide and show
@@ -247,6 +248,7 @@ Depends: S-015
 Acceptance:
 - [snap] Settings › General has "Clicking the chevron" with "Shows hidden apps in the menu bar" and "Opens the Cubby bar". The default is the Cubby bar on every Mac: on a crowded menu bar (this Mac has no notch) apps shown in place land behind the front app's menus.
 - [self] With the Cubby bar option, a click opens the bar and leaves the allow-list unchanged.
+- [manual] While apps are showing (hover, mic, Option-click), a click hides them instead of opening the bar (added 2026-11-29).
 Status: done
 
 ### S-017 Open an app's real menu from the Cubby bar

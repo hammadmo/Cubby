@@ -28,8 +28,7 @@ final class PermissionWindow {
             window.center()
             self.window = window
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window?.bringToFront()
         startWatching()
     }
 

@@ -8,6 +8,8 @@ import Foundation
 final class CaptureMonitor {
     /// Called on the main thread when capture goes from off to on.
     var onStart: (() -> Void)?
+    /// Called on the main thread when every microphone and camera is off again.
+    var onStop: (() -> Void)?
     private(set) var isCapturing = false
     private var audioDevices: [AudioObjectID] = []
     private var cameraDevices: [CMIOObjectID] = []
@@ -24,6 +26,7 @@ final class CaptureMonitor {
     private func changed() {
         let now = Self.anyRunning(audio: audioDevices, cameras: cameraDevices)
         if now && !isCapturing { onStart?() }
+        if !now && isCapturing { onStop?() }
         isCapturing = now
     }
 

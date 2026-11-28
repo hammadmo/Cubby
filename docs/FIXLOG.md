@@ -17,3 +17,14 @@
 - Cause: in the self-test, `CubbyBar.show()` made the panel key and installed global click and key watchers, like the real bar. Typing during a run went into the test's search field, so Escape cleared text instead of closing and Return found nothing. A click anywhere fired "click outside closes the bar". The tests also slept past the bar's background refresh instead of waiting for it.
 - Fix: `CubbyBar.takesFocus` is off in test runs (no key focus, no global watchers; the self-test sends keys to the panel directly). `show()` returns its refresh task, which the self-test awaits. Ten runs in a row passed at 103/103 while the user typed and clicked.
 - Rule: a self-test must never take keyboard focus or watch global input. Drive test UI directly, and wait for background work instead of sleeping past it.
+
+## 2026-11-29 Hidden apps stayed visible, and Settings opened behind other windows
+- Symptom: hidden apps were in the menu bar and never left. Settings opened behind the front app's window.
+- Cause, apps staying shown: Cubby was in "showing" mode and nothing brought it back. In bar mode, a chevron click opens the Cubby bar instead of hiding. Hide again after only started after a click or a hover, not at launch with "showing" restored, and not after the mic/camera feature showed everything. Hover only acts while apps are hidden.
+- Cause, Settings behind: since macOS 14, `NSApp.activate()` is cooperative, so a menu bar app's request can lose to the front app, and `makeKeyAndOrderFront` alone left the window behind.
+- Fix:
+  - While apps are showing, a chevron click hides them; in bar mode it opens the bar only when apps are hidden.
+  - At launch, a restored "showing" mode starts Hide again after.
+  - When the microphone and camera turn off, apps shown because of them hide again.
+  - Cubby's windows use `bringToFront()`, which calls `orderFrontRegardless()`.
+- Rule: every way into "showing" needs a way back that works in every chevron setting. A menu bar app orders its windows front regardless; it doesn't rely on activation alone.

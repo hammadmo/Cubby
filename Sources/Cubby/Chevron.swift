@@ -56,7 +56,7 @@ final class Chevron: NSObject, NSMenuDelegate {
 
     private var tooltip: String {
         if model.hiddenAppCount == 0 { return "No apps are in Hidden. Choose some in Settings." }
-        if model.chevronOpensBar { return "Open Cubby Bar (Option-click shows every app)" }
+        if model.chevronOpensBar && model.mode == .hiding { return "Open Cubby Bar (Option-click shows every app)" }
         return model.mode == .hiding ? "Show Hidden Apps (Option-click to include Always Hidden)" : "Hide Hidden Apps"
     }
 
@@ -78,7 +78,9 @@ final class Chevron: NSObject, NSMenuDelegate {
         }
         guard model.hasAccess else { openPermission(); return }
         let showAll = event.modifierFlags.contains(.option)
-        if model.chevronOpensBar && !showAll {
+        // In bar mode a click opens the bar, unless apps are showing in the
+        // menu bar (hover, the mic, Option-click): then it hides them again.
+        if model.chevronOpensBar && !showAll && model.mode == .hiding {
             toggleBar?()
             return
         }

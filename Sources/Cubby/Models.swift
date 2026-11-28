@@ -46,6 +46,8 @@ final class AppModel {
     /// One "second" of Hide again after; the self-test shortens it.
     @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
+    /// Apps are showing because a microphone or camera turned on.
+    @ObservationIgnored private var shownByCapture = false
     /// The rules as last saved, to find which sections changed (iCloud change times).
     @ObservationIgnored private var savedRules: [String: AppRule] = [:]
     /// Told after every save, so Sync sections with iCloud can publish.
@@ -177,7 +179,23 @@ final class AppModel {
         guard case .holding = status else { return }
         hideAgainTask?.cancel()
         log.notice("capture started: showing all apps")
+        shownByCapture = true
         await setMode(.showingAll)
+    }
+
+    /// The microphone and camera are off again: hide what capture showed.
+    func captureEnded() async {
+        guard shownByCapture else { return }
+        shownByCapture = false
+        guard state.mode == .showingAll else { return }
+        log.notice("capture ended: hiding again")
+        await setMode(.hiding)
+    }
+
+    /// At launch, apps may still be showing from last time; let them leave
+    /// after Hide again after instead of staying until a click.
+    func resumeHideAgain() {
+        if state.mode != .hiding { scheduleHideAgain() }
     }
 
     /// Re-applies the allow-list for the current mode, rules, and running apps.

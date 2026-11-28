@@ -123,6 +123,19 @@ extension SelfTest {
         await model.captureStarted()
         check("S-013 the setting off leaves apps hidden", model.mode == .hiding)
         model.setShowAllOnCapture(true)
+        await model.captureStarted()
+        await model.captureEnded()
+        check("S-013 when the mic and camera turn off, apps hide again", model.mode == .hiding)
+        await model.setMode(.showing)
+        await model.captureEnded()
+        check("S-013 capture ending leaves apps the user showed alone", model.mode == .showing)
+        // Launch with apps still showing from last time: Hide again after runs.
+        model.hideAgainUnit = .milliseconds(20)
+        model.setHideAgainAfter(5)
+        model.isMenuBarBusy = { false }
+        model.resumeHideAgain()
+        try? await Task.sleep(for: .milliseconds(250))
+        check("S-009 apps showing at launch leave after Hide again after", model.mode == .hiding)
         model.setHideAgainAfter(10)
 
         // S-029

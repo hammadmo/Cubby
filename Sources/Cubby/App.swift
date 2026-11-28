@@ -83,7 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onHoverSettingChange = { hover.setEnabled($0) }
         hover.setEnabled(model.state.showOnHover)
         if model.hasAccess {
-            Task { await model.refresh() }
+            Task {
+                await model.refresh()
+                model.resumeHideAgain()
+            }
         } else {
             MenuBarScanner.registerForAccess()
             permission.show()
@@ -133,6 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // S-013: show every app once when a microphone or camera turns on.
         capture.onStart = { [weak self] in
             _ = Task { await self?.model.captureStarted() }
+        }
+        capture.onStop = { [weak self] in
+            _ = Task { await self?.model.captureEnded() }
         }
         capture.start()
     }
