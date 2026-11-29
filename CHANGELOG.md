@@ -2,6 +2,12 @@
 
 All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
 
+## 1.1.1 (2026-11-30)
+
+Fixes automatic updates, which didn't start in 1.1.
+
+- **Automatic updates now work.** 1.1 was missing the update settings, so Check for Updates… never appeared. If you have 1.1, install this version yourself once (download it, or `brew upgrade --cask hammadmo/tap/cubby`). From 1.1.1 on, Cubby updates itself.
+
 ## 1.1 (2026-11-29)
 
 Cubby now keeps itself up to date.

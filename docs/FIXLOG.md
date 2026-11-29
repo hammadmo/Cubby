@@ -28,3 +28,13 @@
   - When the microphone and camera turn off, apps shown because of them hide again.
   - Cubby's windows use `bringToFront()`, which calls `orderFrontRegardless()`.
 - Rule: every way into "showing" needs a way back that works in every chevron setting. A menu bar app orders its windows front regardless; it doesn't rely on activation alone.
+
+## 2026-11-30 Cubby 1.1 shipped without its updater settings
+- Symptom: in 1.1, Check for Updates… was missing and Cubby never checked for updates, though the release notes promised automatic updates.
+- Cause: SUFeedURL and SUPublicEDKey were added to Info.plist.in and not yet committed when `tools/release.sh 1.1 --dry-run` ran. The dry run's clean-up ran `git checkout -- Info.plist.in`, which threw the uncommitted keys away. The real release then committed and shipped the file without them. No check looked for the keys, so notarization, tests, and the feed all passed.
+- Fix:
+  - `release.sh` restores a saved copy of `Info.plist.in` instead of the committed one.
+  - It refuses to release unless `Info.plist.in` has the feed URL and the public key matching the Keychain.
+  - It also checks that the built app has both keys and Sparkle.framework.
+  - 1.1.1 ships the keys. A test build of it reached the live feed ("You're up to date").
+- Rule: a script's clean-up restores what it changed, never `git checkout` a file someone may be editing. Every release checks the built app for each setting that a feature can't start without.

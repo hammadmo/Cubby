@@ -14,6 +14,8 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSUIElement</key><true/>
+<key>SUFeedURL</key><string>https://github.com/hammadmo/Cubby/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>ztz1d+9hoolez3L7vsnvjC5ZIIPsfv0ZtpkpJx56cF8=</string>
 <key>CFBundleURLTypes</key><array><dict>
   <key>CFBundleURLName</key><string>com.idrmido.cubby</string>
   <key>CFBundleURLSchemes</key><array><string>cubby</string></array>

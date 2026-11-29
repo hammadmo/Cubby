@@ -49,7 +49,12 @@ gh release view "v$version" --repo "$repo" >/dev/null 2>&1 && die "release v$ver
 ls Signing/*.provisionprofile >/dev/null 2>&1 || die "no Developer ID profile in Signing/"
 sparkle_bin="$HOME/Library/Developer/Cubby/build/artifacts/sparkle/Sparkle/bin"
 [[ -x "$sparkle_bin/sign_update" ]] || die "Sparkle's tools are missing; run ./build.sh once"
-"$sparkle_bin/generate_keys" -p >/dev/null 2>&1 || die "no Sparkle signing key in your Keychain (generate_keys)"
+public_key=$("$sparkle_bin/generate_keys" -p 2>/dev/null | tail -1) || die "no Sparkle signing key in your Keychain (generate_keys)"
+# Without these, the release's updater never starts (1.1 shipped that way).
+grep -q "<key>SUPublicEDKey</key><string>$public_key</string>" "$plist" \
+  || die "$plist has no SUPublicEDKey matching your Keychain's key ($public_key)"
+grep -q "<key>SUFeedURL</key><string>https://github.com/$repo/releases/latest/download/appcast.xml</string>" "$plist" \
+  || die "$plist has no SUFeedURL for $repo"
 notes=$(awk -v v="$version" '
   $0 ~ "^## " v "([ (]|$)" { on = 1; next }
   on && /^## / { exit }
@@ -62,9 +67,12 @@ if ! $dry; then
 fi
 echo "    $current -> $version$($dry && echo "  (dry run)")"
 
-# 2. The version. Put it back if anything fails before the release commit.
+# 2. The version. Put the file back exactly as it was (uncommitted edits
+# included) if anything fails before the release commit, and after a dry run.
 committed=false
-restore() { $committed || git checkout -q -- "$plist"; }
+plist_backup=$(mktemp)
+cp "$plist" "$plist_backup"
+restore() { $committed || cp "$plist_backup" "$plist"; rm -f "$plist_backup"; }
 trap restore EXIT
 sed -i '' "s:<key>CFBundleShortVersionString</key><string>$current</string>:<key>CFBundleShortVersionString</key><string>$version</string>:" "$plist"
 grep -q "<string>$version</string>" "$plist" || die "couldn't set the version in $plist"
@@ -82,6 +90,11 @@ else
 fi
 built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
 [[ "$built" == "$version" ]] || die "the installed app says $built, not $version"
+for key in SUFeedURL SUPublicEDKey; do
+  /usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" >/dev/null 2>&1 \
+    || die "the built app has no $key; its updater wouldn't start"
+done
+[[ -d "$app/Contents/Frameworks/Sparkle.framework" ]] || die "the built app has no Sparkle.framework"
 
 step "Testing"
 swift test --scratch-path ~/Library/Developer/Cubby/test-build 2>&1 | grep -E "Test run with" | tail -1
@@ -175,7 +188,7 @@ echo "    the update feed now offers $version"
 # 7. The Homebrew tap.
 step "Updating $tap"
 tapdir=$(mktemp -d)
-trap 'rm -rf "$tapdir"' EXIT
+trap 'rm -rf "$tapdir" "$plist_backup"' EXIT
 gh repo clone "$tap" "$tapdir" -- -q
 sed -i '' -e "s/^  version \".*\"/  version \"$version\"/" -e "s/^  sha256 \".*\"/  sha256 \"$sha\"/" "$tapdir/$cask"
 grep -q "version \"$version\"" "$tapdir/$cask" && grep -q "sha256 \"$sha\"" "$tapdir/$cask" || die "couldn't update $cask"
