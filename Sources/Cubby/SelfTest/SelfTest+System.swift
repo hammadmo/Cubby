@@ -17,7 +17,7 @@ extension SelfTest {
         check("S-023 a refusal says so", model.login.error == "Unable to change Open at login.")
         // S-028
         check("S-028 Settings shows the version and build",
-              GeneralSettings.version.hasPrefix("Cubby 1.0 (") && !GeneralSettings.version.contains("?"))
+              GeneralSettings.version.hasPrefix("Cubby \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (") && !GeneralSettings.version.contains("?"))
         model.login.error = nil
         model.login.state = .off
     }

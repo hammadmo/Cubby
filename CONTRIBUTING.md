@@ -41,3 +41,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md). In short:
 - **No new network access or telemetry.** Cubby only talks to iCloud, and only when the user turns sync on.
 
 By contributing, you agree that your contributions are licensed under the [GPL-3.0](LICENSE), like the rest of Cubby, and you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Releases (maintainer)
+
+`tools/release.sh <version>` publishes a release from master: version, notarized build, tests, zip, tag, GitHub release, and the Homebrew cask. Release notes come from the matching section in [CHANGELOG.md](CHANGELOG.md). Run it with `--dry-run` first.
