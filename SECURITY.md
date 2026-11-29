@@ -16,6 +16,7 @@ Only the [latest release](https://github.com/hammadmo/Cubby/releases/latest) get
 
 - **Accessibility:** reads which apps have menu bar icons, their positions, and their titles, and presses an icon when you open it from the Cubby bar. It never moves the pointer.
 - **Screen Recording:** not used.
-- **Network:** only iCloud key-value storage, and only when Sync sections with iCloud is on. No analytics or telemetry.
+- **Network:** GitHub, to check for updates (Sparkle reads the latest release's `appcast.xml`), and iCloud key-value storage, only when Sync sections with iCloud is on. No analytics or telemetry.
+- **Updates:** every update is checked against Cubby's EdDSA public key (`SUPublicEDKey`) and must be signed with Developer ID and notarized. Cubby installs it only after you agree.
 - **Data:** settings in `~/Library/Application Support/Cubby/Cubby.json`.
 - **Releases:** signed with Developer ID and notarized by Apple.

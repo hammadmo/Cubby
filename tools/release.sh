@@ -5,7 +5,8 @@
 #   3. ./build.sh --notarize, then runs the unit tests and the self-test
 #   4. zips the stapled app with ditto
 #   5. commits "Release <version>", tags v<version>, pushes
-#   6. creates the GitHub release with Cubby.zip and the CHANGELOG notes
+#   6. creates the GitHub release with Cubby.zip, the CHANGELOG notes, and appcast.xml
+#      (the Sparkle feed, signed with the EdDSA key in your Keychain)
 #   7. updates version and sha256 in hammadmo/homebrew-tap Casks/cubby.rb
 #
 # Usage: tools/release.sh 1.1             publish 1.1
@@ -46,6 +47,9 @@ current=$(sed -n 's:.*<key>CFBundleShortVersionString</key><string>\(.*\)</strin
 git rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "tag v$version already exists"
 gh release view "v$version" --repo "$repo" >/dev/null 2>&1 && die "release v$version already exists on GitHub"
 ls Signing/*.provisionprofile >/dev/null 2>&1 || die "no Developer ID profile in Signing/"
+sparkle_bin="$HOME/Library/Developer/Cubby/build/artifacts/sparkle/Sparkle/bin"
+[[ -x "$sparkle_bin/sign_update" ]] || die "Sparkle's tools are missing; run ./build.sh once"
+"$sparkle_bin/generate_keys" -p >/dev/null 2>&1 || die "no Sparkle signing key in your Keychain (generate_keys)"
 notes=$(awk -v v="$version" '
   $0 ~ "^## " v "([ (]|$)" { on = 1; next }
   on && /^## / { exit }
@@ -96,10 +100,54 @@ sha=$(shasum -a 256 "$zip" | awk '{print $1}')
 step "Zipped $zip"
 echo "    sha256 $sha"
 
+# The Sparkle feed: one item for this release, signed with the EdDSA key.
+build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Contents/Info.plist")
+signature=$("$sparkle_bin/sign_update" "$zip") || die "sign_update failed"
+[[ "$signature" == *'sparkle:edSignature="'* ]] || die "sign_update gave no signature"
+notes_html=$(print -r -- "$notes" | python3 -c '
+import html, re, sys
+out, in_list = [], False
+for line in sys.stdin.read().splitlines():
+    text = html.escape(line.strip())
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    if line.startswith("- "):
+        if not in_list: out.append("<ul>"); in_list = True
+        out.append("<li>" + text[2:] + "</li>")
+    else:
+        if in_list: out.append("</ul>"); in_list = False
+        if text: out.append("<p>" + text + "</p>")
+if in_list: out.append("</ul>")
+print("\n".join(out))')
+appcast="$out/appcast.xml"
+cat > "$appcast" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Cubby</title>
+    <link>https://github.com/$repo</link>
+    <description>Cubby updates</description>
+    <item>
+      <title>Cubby $version</title>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <sparkle:version>$build</sparkle:version>
+      <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+$notes_html
+      ]]></description>
+      <enclosure url="https://github.com/$repo/releases/download/v$version/Cubby.zip" $signature type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
+XML
+xmllint --noout "$appcast" || die "appcast.xml isn't valid XML"
+step "Wrote $appcast (build $build, signed)"
+
 if $dry; then
   step "Dry run: stopping before anything is committed, pushed, or published"
   echo "    would commit \"Release $version\", tag v$version, and push to $repo"
-  echo "    would create release v$version with Cubby.zip and these notes:"
+  echo "    would create release v$version with Cubby.zip, appcast.xml, and these notes:"
   print -r -- "$notes" | sed 's/^/      /'
   echo "    would set version \"$version\" and sha256 \"$sha\" in $tap $cask"
   echo "    putting $plist back to $current; run ./build.sh to reinstall $current"
@@ -116,9 +164,13 @@ git push -q origin master "v$version"
 
 # 6. The GitHub release.
 step "Publishing the GitHub release"
-gh release create "v$version" "$zip" --repo "$repo" --title "Cubby $version" --notes "$notes" --verify-tag
+gh release create "v$version" "$zip" "$appcast" --repo "$repo" --title "Cubby $version" --notes "$notes" --verify-tag
 downloaded=$(curl -sL "https://github.com/$repo/releases/download/v$version/Cubby.zip" | shasum -a 256 | awk '{print $1}')
 [[ "$downloaded" == "$sha" ]] || die "the uploaded zip's sha256 doesn't match; check the release before updating the tap"
+feed=$(curl -sL "https://github.com/$repo/releases/latest/download/appcast.xml")
+[[ "$feed" == *"<sparkle:shortVersionString>$version</sparkle:shortVersionString>"* ]] \
+  || die "the live appcast doesn't offer $version yet; check the release"
+echo "    the update feed now offers $version"
 
 # 7. The Homebrew tap.
 step "Updating $tap"

@@ -38,7 +38,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md). In short:
 - **UI changes:** use Apple's controls and system colors, and include light and dark screenshots from `tools/snap.sh`.
 - **Words:** follow [docs/GLOSSARY.md](docs/GLOSSARY.md). For example, it's "Hidden", never "collapsed"; "Cubby bar", never "dropdown".
 - **Bug fixes:** add an entry to [docs/FIXLOG.md](docs/FIXLOG.md) ending with a `Rule:` line.
-- **No new network access or telemetry.** Cubby only talks to iCloud, and only when the user turns sync on.
+- **No new network access or telemetry.** Cubby only talks to GitHub (update checks) and iCloud (when the user turns sync on).
 
 By contributing, you agree that your contributions are licensed under the [GPL-3.0](LICENSE), like the rest of Cubby, and you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 

@@ -40,6 +40,13 @@ app="/Applications/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
+# Sparkle (in-app updates) ships as a framework: embed it, and let the binary
+# find it in Contents/Frameworks.
+sparkle="$scratch/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+[[ -d "$sparkle" ]] || { echo "build failed: Sparkle.framework not found (swift package resolve)"; exit 1; }
+mkdir -p "$app/Contents/Frameworks"
+ditto "$sparkle" "$app/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/$name"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
@@ -73,12 +80,25 @@ xattr -cr "$app"
 # sign with Developer ID, the hardened runtime, and Cubby.entitlements.
 # Without one, sign as before (no iCloud).
 profile=$(ls "$here"/Signing/*.provisionprofile 2>/dev/null | head -1 || true)
+# Sparkle's helpers are signed inside out with the app's identity (Sparkle's
+# "Code Signing" guide), never with --deep. Extra codesign flags come as arguments.
+sign_sparkle() {
+  local fw="$app/Contents/Frameworks/Sparkle.framework"
+  for part in "$fw/Versions/B/XPCServices/Installer.xpc" "$fw/Versions/B/XPCServices/Downloader.xpc" \
+              "$fw/Versions/B/Autoupdate" "$fw/Versions/B/Updater.app" "$fw"; do
+    local extra=()
+    [[ "$part" == *Downloader.xpc ]] && extra=(--preserve-metadata=entitlements)
+    codesign --force --sign "$identity" "$@" "${extra[@]}" "$part" 2>&1 | grep -v "replacing existing signature" || true
+  done
+}
 if [[ -n "$profile" ]]; then
   identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"' || true)
   [[ -n "$identity" ]] || { echo "build failed: Signing/ has a profile but no Developer ID Application certificate"; exit 1; }
   cp "$profile" "$app/Contents/embedded.provisionprofile"
+  sign_sparkle --options runtime --timestamp
   codesign --force --options runtime --timestamp --entitlements "$here/Cubby.entitlements" --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 else
+  sign_sparkle
   codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 fi
 echo "installed $app (signed: ${identity})"

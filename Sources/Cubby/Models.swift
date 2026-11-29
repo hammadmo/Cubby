@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var apps: [MenuBarApp] = []
     private(set) var status: HiderStatus = .idle
     var hasAccess: Bool
+    /// In-app updates (Sparkle); set by AppDelegate.
+    @ObservationIgnored var updater: Updater?
     /// Sync sections with iCloud (Settings › General); set by AppDelegate.
     @ObservationIgnored var iCloud: ICloudSync?
     /// Show When It Changes (Settings › Apps checkboxes).

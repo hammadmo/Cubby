@@ -34,7 +34,8 @@
 - **Profiles.** Save how your apps are sorted (Work, Presenting…), switch from the chevron menu, or switch automatically with a Focus.
 - **iCloud sync.** Optionally keep sections the same on every Mac signed in to your Apple Account.
 - **Icon spacing.** Tighter spacing between menu bar icons fits more of them.
-- **Light.** About 0.1% CPU while idle, no Screen Recording, no network except the optional iCloud sync, and no telemetry.
+- **Updates itself.** Signed, notarized updates through Sparkle, installed only when you agree. Or check from the chevron menu.
+- **Light.** About 0.1% CPU while idle, no Screen Recording, and no telemetry.
 
 <p align="center">
   <picture>
@@ -96,7 +97,7 @@ macOS 27 hides menu bar items per app. Cubby tested the private item-level inter
 macOS only applies the visibility list to apps in `/Applications`. That also means another app installed somewhere else, like `~/Applications` or a build folder, hides whenever Cubby hides anything, even when it's set to Shown. Settings › Apps labels those apps.
 
 **Why does Cubby need Accessibility? Is that safe?**
-Accessibility lets Cubby see which apps have menu bar icons and open their menus from the Cubby bar. Cubby never moves your pointer, doesn't use Screen Recording, and has no network access except the optional iCloud sync. The code is all here; see [SECURITY.md](SECURITY.md).
+Accessibility lets Cubby see which apps have menu bar icons and open their menus from the Cubby bar. Cubby never moves your pointer and doesn't use Screen Recording. Its only network use is checking GitHub for updates and the optional iCloud sync. The code is all here; see [SECURITY.md](SECURITY.md).
 
 **Can I click the clock while apps are hidden?**
 Yes. Notification Center still opens. When an app uses the microphone or camera, Cubby shows every app so macOS's indicator naming that app is visible.
@@ -140,7 +141,9 @@ More for contributors:
 
 ## Privacy
 
-Cubby keeps its settings in `~/Library/Application Support/Cubby/`. It doesn't record your screen, collect analytics, or connect to anything except iCloud key-value storage, and only when you turn on Sync sections with iCloud.
+Cubby keeps its settings in `~/Library/Application Support/Cubby/`. It doesn't record your screen or collect analytics. It connects to two places only:
+- **GitHub:** to check for updates (the release feed) if you allow automatic checks or choose Check for Updates….
+- **iCloud key-value storage:** only when you turn on Sync sections with iCloud.
 
 ## Acknowledgements
 

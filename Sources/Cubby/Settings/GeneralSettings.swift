@@ -85,6 +85,18 @@ struct GeneralSettings: View {
             Text("While apps are hidden, macOS also hides the indicator that names the app using them.")
                 .foregroundStyle(.secondary)
         }
+        if let updater = model.updater, updater.isAvailable {
+            Section {
+                Toggle("Check for updates automatically", isOn: Binding(
+                    get: { updater.checksAutomatically },
+                    set: { updater.checksAutomatically = $0 }
+                ))
+                Button("Check for Updates…") { updater.checkForUpdates() }
+            } footer: {
+                Text("Cubby checks its GitHub releases. Updates are signed and notarized, and installed only when you agree.")
+                    .foregroundStyle(.secondary)
+            }
+        }
         Section {
         } footer: {
             Text(Self.version)

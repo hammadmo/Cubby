@@ -115,6 +115,9 @@ final class Chevron: NSObject, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
+        if model.updater?.isAvailable == true {
+            menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        }
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(settingsFromMenu), keyEquivalent: ",")
         settings.target = self
         let quit = menu.addItem(withTitle: "Quit Cubby", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -125,6 +128,7 @@ final class Chevron: NSObject, NSMenuDelegate {
     }
 
     @objc private func allowAccess() { openPermission() }
+    @objc private func checkForUpdates() { model.updater?.checkForUpdates() }
     @objc private func openBarFromMenu() { toggleBar?() }
     @objc private func switchProfile(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID else { return }

@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var bar: CubbyBar?
     private let capture = CaptureMonitor()
     private var hover: HoverWatcher?
+    /// Starts checking for updates as soon as Cubby launches (not in test runs).
+    private lazy var updater = Updater()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -64,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         FocusBridge.model = model
+        model.updater = updater
         let iCloud = ICloudSync(model: model)
         model.iCloud = iCloud
         model.onSaved = { [weak iCloud] in iCloud?.schedulePush() }
