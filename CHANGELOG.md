@@ -2,6 +2,16 @@
 
 All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
 
+## 1.0.1 (2026-11-29)
+
+Cubby works the same as in 1.0. This release adds new ways to install it and to get involved.
+
+- Install with Homebrew: `brew install --cask hammadmo/tap/cubby`.
+- A front-page README with screenshots, an FAQ, and how Cubby compares.
+- Issue forms for bugs and ideas, Discussions, and private security reports.
+- Contributing guide, code of conduct, and this changelog.
+- Each release is now built, notarized, tested, and published with one script, so the download, the release, and the Homebrew cask always match.
+
 ## 1.0 (2026-11-29)
 
 The first public release, for macOS 27.
