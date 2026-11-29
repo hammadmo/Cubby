@@ -49,6 +49,16 @@
 
 ## Install
 
+### Homebrew
+
+```bash
+brew install --cask hammadmo/tap/cubby
+```
+
+Homebrew installs Cubby in `/Applications`, where it has to be. Then open Cubby and allow **Accessibility** when it asks.
+
+### Manually
+
 1. Download **Cubby.zip** from the [latest release](https://github.com/hammadmo/Cubby/releases/latest) and unzip it.
 2. Move **Cubby** into `/Applications`. It must be the main Applications folder: macOS only lets Cubby hide icons for apps there.
 3. Open Cubby. It's notarized by Apple, so it opens without a warning.

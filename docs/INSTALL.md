@@ -6,6 +6,8 @@ Cubby tucks menu bar icons away and brings them back with a click, a shortcut, o
 
 ## Install
 
+With Homebrew: `brew install --cask hammadmo/tap/cubby`, then continue at step 3.
+
 1. Download `Cubby.zip` from the [latest release](https://github.com/hammadmo/Cubby/releases/latest) and unzip it.
 2. Drag **Cubby** into your **Applications** folder (`/Applications`).
    - It must be `/Applications`, not the Applications folder inside your home folder: macOS only lets Cubby hide icons for apps there.
