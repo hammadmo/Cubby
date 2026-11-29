@@ -2,6 +2,14 @@
 
 All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
 
+## 1.1 (2026-11-29)
+
+Cubby now keeps itself up to date.
+
+- **Automatic updates** with Sparkle. Cubby checks its GitHub releases and offers new versions, and installs one only when you agree. Every update is signed and notarized.
+- **Check for Updates…** in the chevron menu and in Settings › General, plus a switch for automatic checks.
+- If you're on 1.0 or 1.0.1, install this version yourself (download it, or `brew upgrade --cask hammadmo/tap/cubby`). From 1.1 on, Cubby updates itself.
+
 ## 1.0.1 (2026-11-29)
 
 Cubby works the same as in 1.0. This release adds new ways to install it and to get involved.
