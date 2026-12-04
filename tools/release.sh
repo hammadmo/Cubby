@@ -8,6 +8,8 @@
 #   6. creates the GitHub release with Cubby.zip, the CHANGELOG notes, and appcast.xml
 #      (the Sparkle feed, signed with the EdDSA key in your Keychain)
 #   7. updates version and sha256 in hammadmo/homebrew-tap Casks/cubby.rb
+#   8. copies Cubby.zip and the install guide (as Cubby-README.md) to release/
+#      in the project, a local copy of the latest published release (not in git)
 #
 # Usage: tools/release.sh 1.1             publish 1.1
 #        tools/release.sh 1.1 --dry-run   do steps 1-4 locally (no notarizing, nothing
@@ -195,6 +197,14 @@ grep -q "version \"$version\"" "$tapdir/$cask" && grep -q "sha256 \"$sha\"" "$ta
 git -C "$tapdir" add "$cask"
 git -C "$tapdir" commit -q -m "Update Cubby to $version"
 git -C "$tapdir" push -q origin HEAD
+
+# 8. A local copy of what was just published, in release/ (ignored by git).
+step "Copying the release to release/"
+mkdir -p "$here/release"
+cp "$zip" "$here/release/Cubby.zip"
+cp "$here/docs/INSTALL.md" "$here/release/Cubby-README.md"
+[[ "$(shasum -a 256 "$here/release/Cubby.zip" | awk '{print $1}')" == "$sha" ]] || die "release/Cubby.zip doesn't match the published zip"
+echo "    release/Cubby.zip ($version) and release/Cubby-README.md"
 
 step "Released Cubby $version"
 echo "    https://github.com/$repo/releases/tag/v$version"
