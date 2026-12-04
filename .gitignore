@@ -15,3 +15,6 @@ probes/*/build/
 
 # Sparkle update-signing key backup: private, never commit (S-037 / updates).
 UpdateKeys/
+
+# Local copies of release files (Cubby.zip, install README); the real ones are on GitHub Releases.
+release/
