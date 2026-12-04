@@ -12,3 +12,6 @@ Signing/
 
 # Probe build output
 probes/*/build/
+
+# Sparkle update-signing key backup: private, never commit (S-037 / updates).
+UpdateKeys/
