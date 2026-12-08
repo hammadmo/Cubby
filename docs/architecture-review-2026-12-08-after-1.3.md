@@ -33,7 +33,11 @@ Proposal: one GitHub Actions job on a macOS runner that runs:
 
 It doesn't notarize or publish.
 Benefits: pull requests get the same checks as a release, minus signing.
-Open question: Cubby needs the macOS 27 SDK (`MenuBarClientCore`, Swift 6.2). Before building the job, check which Xcode GitHub's macOS runners ship. If the runners don't have that SDK, wait.
+Runners (checked 2026-12-08): GitHub's `xcode-27` runner is generally available. It runs macOS 27.0.1 and ships Xcode 27.0, 27.1 (the default) and 27.2 (27B52), the same Xcode as this Mac. Cubby needs less than that anyway:
+- The package targets the macOS 26 SDK with Swift tools 6.2.
+- `MenuBarClientCore` is loaded with `dlopen` when the app runs, so building doesn't need it.
+
+Without `Signing/` or a certificate, `build.sh` signs ad hoc, and `check-app.sh` skips the Developer ID checks. The self-test stays local because it needs Accessibility.
 Proof: the job passes on master and fails on a branch that breaks the golden feed.
 Plan: one commit for the workflow, plus a status badge in the README.
 
