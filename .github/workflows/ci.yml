@@ -1,0 +1,49 @@
+# Builds and checks Cubby on every push and pull request: the unit tests, the
+# update feed's golden test, and a full app build checked by tools/check-app.sh.
+# It doesn't notarize or publish (that needs the Developer ID key on the
+# maintainer's Mac; see tools/release.sh). The self-test needs Accessibility,
+# so it runs locally only (tools/selftest.sh).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    # macOS 27 with Xcode 27: the same Xcode Cubby is released with.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Unit tests
+        run: swift test --scratch-path ~/Library/Developer/Cubby/test-build
+
+      - name: Update feed golden test
+        run: tools/test-appcast.sh
+
+      # No signing certificate here, so build.sh signs ad hoc and
+      # tools/check-app.sh skips the Developer ID checks.
+      - name: Build the app and check it
+        run: |
+          ./build.sh
+          tools/check-app.sh /Applications/Cubby.app
