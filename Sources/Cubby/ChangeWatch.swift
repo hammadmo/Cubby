@@ -39,11 +39,11 @@ final class ChangeWatch {
     /// One pass over the watched apps; shows the first one whose text changed.
     func check() async {
         guard let model, model.mode == .hiding, model.pressing == nil, revealing == nil else { return }
-        let running = model.running()
+        let running = model.env.running()
         for rule in model.state.rules.values where rule.showWhenChanged && rule.section == .hidden && running.contains(rule.bundleID) {
             let texts = await texts(rule.bundleID)
             guard !texts.isEmpty else { continue }
-            if detector.observe(rule.bundleID, texts: texts, now: model.now()) {
+            if detector.observe(rule.bundleID, texts: texts, now: model.env.now()) {
                 log.notice("changed: \(rule.bundleID, privacy: .public)")
                 revealing = rule.bundleID
                 await model.showForAMoment(rule.bundleID, for: revealFor)

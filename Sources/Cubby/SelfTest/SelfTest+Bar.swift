@@ -37,12 +37,12 @@ extension SelfTest {
         // S-017
         var presses: [[String]] = []
         var results: [IconPress] = [.behindNotch, .pressed]
-        model.iconPositions = { _ in [("Stats CPU", 300)] }
-        model.pressIcon = { _, _, _, _ in
+        model.env.iconPositions = { _ in [("Stats CPU", 300)] }
+        model.env.pressIcon = { _, _, _, _ in
             presses.append(fake.lastActivated ?? [])
             return results.isEmpty ? .pressed : results.removeFirst()
         }
-        model.isMenuBarBusy = { false }
+        model.env.isMenuBarBusy = { false }
         model.hideAgainUnit = .milliseconds(20)
         if let stats = model.apps.first(where: { $0.bundleID == "com.example.stats" }) {
             await model.openApp(stats)
@@ -63,7 +63,7 @@ extension SelfTest {
         // S-020
         var accepts = true
         var registered: [HotKeys.Action: Shortcut?] = [:]
-        model.registerShortcut = { shortcut, action in
+        model.env.registerShortcut = { shortcut, action in
             guard accepts else { return false }
             registered[action] = shortcut
             return true
@@ -109,7 +109,7 @@ extension SelfTest {
         press(123)
         check("S-022 ← stops at the first app", bar.selection.bundle == ordered.first)
         var opened: String?
-        model.pressIcon = { bundle, _, _, _ in opened = bundle; return .pressed }
+        model.env.pressIcon = { bundle, _, _, _ in opened = bundle; return .pressed }
         press(36)
         try? await Task.sleep(for: .milliseconds(300))
         check("S-022 Return opens the selected app and closes the bar", opened == ordered.first && !bar.isOpen)
@@ -161,7 +161,7 @@ extension SelfTest {
         press(14, "e")
         let activationsBefore = fake.log.count
         var waited: Bool?
-        model.pressIcon = { bundle, _, _, wait in opened = bundle; waited = wait; return .pressed }
+        model.env.pressIcon = { bundle, _, _, wait in opened = bundle; waited = wait; return .pressed }
         press(36)
         try? await Task.sleep(for: .milliseconds(300))
         let newActivations = fake.log.dropFirst(activationsBefore).filter { $0 == "activate" }.count

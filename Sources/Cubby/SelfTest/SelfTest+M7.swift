@@ -8,7 +8,7 @@ extension SelfTest {
         model.hover.delay = .milliseconds(60)
         model.hideAgainUnit = .milliseconds(20)
         model.setHideAgainAfter(5)
-        model.isMenuBarBusy = { false }
+        model.env.isMenuBarBusy = { false }
         await model.setMode(.hiding)
         model.hover.pointer(inZone: true)
         try? await Task.sleep(for: .milliseconds(150))
@@ -98,7 +98,7 @@ extension SelfTest {
         check("S-037 a section change is stamped and published", published?.section == .alwaysHidden && published?.changedAt ?? .distantPast > Date(timeIntervalSince1970: 0))
         // Another Mac changed Stats later; an offline Mac sends an old Weather change.
         var remote = cloud.flatMap(SectionSync.decode) ?? [:]
-        remote["com.example.stats"] = SyncedApp(name: "Stats", section: .shown, changedAt: model.now().addingTimeInterval(3_600))
+        remote["com.example.stats"] = SyncedApp(name: "Stats", section: .shown, changedAt: model.env.now().addingTimeInterval(3_600))
         remote["com.example.weather"] = SyncedApp(name: "Weather Strip", section: .alwaysHidden, changedAt: .distantPast)
         cloud = SectionSync.encode(remote)
         await sync.pull()

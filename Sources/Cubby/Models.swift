@@ -35,16 +35,11 @@ final class AppModel {
     @ObservationIgnored let hider: Hider
     @ObservationIgnored let me: String
     @ObservationIgnored private let storeURL: URL
-    /// Where icons come from: Accessibility, or sample data in tests.
-    @ObservationIgnored var scan: () async -> [MenuBarIcon] = { await MenuBarScanner.scan() }
-    /// The bundle ids of every running app.
-    @ObservationIgnored var running: () -> Set<String> = {
-        Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-    }
+    /// The system: icons, running apps, presses, shortcuts, the time (AppEnvironment.swift).
+    /// The self-test swaps single fields.
+    @ObservationIgnored var env: AppEnvironment
     /// Told after every change the chevron shows (mode, status, access).
     @ObservationIgnored var onChange: (() -> Void)?
-    /// Whether the user is in the menu bar or one of its menus (Hide again after waits).
-    @ObservationIgnored var isMenuBarBusy: () -> Bool = { MenuBarActivity.isBusy() }
     /// One "second" of Hide again after; the self-test shortens it.
     @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
@@ -58,19 +53,13 @@ final class AppModel {
     @ObservationIgnored private(set) var chevronX: Double?
     /// How many icons each app had when last seen (hidden apps report none).
     @ObservationIgnored private var iconCounts: [String: Int] = [:]
-    /// The Accessibility side of opening an app from the Cubby bar; the self-test fakes it.
-    @ObservationIgnored var iconPositions: (String) async -> [(label: String, x: Double)] = { await MenuBarScanner.icons(ofBundle: $0) }
-    @ObservationIgnored var pressIcon: (String, Int, Double?, Bool) async -> IconPress = {
-        await MenuBarScanner.press(bundle: $0, index: $1, staleX: $2, waitForMove: $3)
-    }
     /// Why the last shortcut couldn't be used, per action (shown under its recorder).
     var shortcutErrors: [HotKeys.Action: String] = [:]
-    /// Registers a global shortcut; the self-test can swap it.
-    @ObservationIgnored var registerShortcut: (Shortcut?, HotKeys.Action) -> Bool = { HotKeys.shared.set($0, for: $1) }
     /// The app the Cubby bar is opening right now, if any.
     private(set) var pressing: String?
 
-    init(backend: VisibilityBackend, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
+    init(backend: VisibilityBackend, env: AppEnvironment = .live, storeURL: URL = Store.url, hasAccess: Bool = MenuBarScanner.hasAccess) {
+        self.env = env
         self.hider = Hider(backend: backend)
         self.storeURL = storeURL
         let loaded = CubbyState.load(from: storeURL)
@@ -118,7 +107,7 @@ final class AppModel {
     /// Shown, one dragged left becomes Hidden. Only a change of side counts.
     func readDrags() async {
         guard hasAccess else { return }
-        let icons = await scan()
+        let icons = await env.scan()
         guard let chevronX = icons.first(where: { $0.bundleID == me })?.x else {
             log.notice("drags: chevron position unknown")
             return
@@ -137,7 +126,7 @@ final class AppModel {
 
     /// Apps whose icons are drawn now, so their positions are true.
     private func visibleBundles() -> Set<String> {
-        let running = running()
+        let running = env.running()
         guard case .holding(let allowed) = status else { return running }
         // While a list is held, apps outside /Applications hide although allowed.
         let hiddenAnyway = Set(apps.filter { !$0.canStayShown }.compactMap(\.bundleID))
@@ -162,7 +151,7 @@ final class AppModel {
     }
 
     private func waitingBecauseBusy() -> Bool {
-        let busy = isMenuBarBusy()
+        let busy = env.isMenuBarBusy()
         if busy { log.notice("hide again: menu bar busy, starting over") }
         return busy
     }
@@ -203,7 +192,7 @@ final class AppModel {
     /// Re-applies the allow-list for the current mode, rules, and running apps.
     @discardableResult
     func apply() async -> HiderStatus {
-        let bundles = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
+        let bundles = AllowList.bundles(mode: state.mode, rules: state.rules, running: env.running(), me: me)
         status = await hider.apply(bundles)
         log.notice("apply \(self.state.mode.rawValue, privacy: .public): \(bundles?.count ?? -1) allowed -> \(String(describing: self.status), privacy: .public)")
         onChange?()
@@ -217,13 +206,13 @@ final class AppModel {
         hasAccess = MenuBarScanner.hasAccess || Store.isOverridden
         guard hasAccess else { log.notice("refresh: no Accessibility"); onChange?(); return }
         let started = Date.now
-        let icons = await scan()
+        let icons = await env.scan()
         if let x = icons.first(where: { $0.bundleID == me })?.x { chevronX = x }
         log.notice("refresh: \(icons.count) icons in \(Date.now.timeIntervalSince(started), format: .fixed(precision: 2)) s")
         for (bundle, count) in Dictionary(grouping: icons.compactMap(\.bundleID), by: { $0 }).mapValues(\.count) {
             iconCounts[bundle] = count
         }
-        let running = running()
+        let running = env.running()
         var found = Inventory.apps(from: icons, rules: state.rules, me: me, running: running, iconCounts: iconCounts)
         for rule in Inventory.newRules(for: found, existing: state.rules, newAppsGoTo: state.newAppsGoTo) {
             state.rules[rule.bundleID] = rule
@@ -293,32 +282,30 @@ final class AppModel {
         pressing = bundle
         defer { pressing = nil }
         hideAgainTask?.cancel()
-        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
-        let staleX = await iconPositions(bundle).dropFirst(index).first?.x
+        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: env.running(), me: me)
+        let staleX = await env.iconPositions(bundle).dropFirst(index).first?.x
         var lifted = false
         if let list = AllowList.adding(bundle, to: current) {
             status = await hider.apply(list)
             lifted = true
         }
-        var result = await pressIcon(bundle, index, staleX, lifted)
+        var result = await env.pressIcon(bundle, index, staleX, lifted)
         if result == .behindNotch {
             // Only Cubby and this app: the icon lands right next to Control Center.
             log.notice("open \(bundle, privacy: .public): out of sight, retrying with Cubby and the app only")
             status = await hider.apply([me, bundle])
-            result = await pressIcon(bundle, index, staleX, true)
+            result = await env.pressIcon(bundle, index, staleX, true)
         }
         log.notice("open \(bundle, privacy: .public): \(String(describing: result), privacy: .public)")
         onChange?()
         if result == .pressed {
             // Wait for the menu or popover to close, then 1 more second.
-            repeat { try? await Task.sleep(for: hideAgainUnit) } while isMenuBarBusy()
+            repeat { try? await Task.sleep(for: hideAgainUnit) } while env.isMenuBarBusy()
         }
         await apply()
     }
 
     // MARK: Show When It Changes
-
-    @ObservationIgnored var now: () -> Date = { .now }
 
     func setShowWhenChanged(_ on: Bool, for app: MenuBarApp) {
         guard let bundle = app.bundleID, state.rules[bundle] != nil else { return }
@@ -330,7 +317,7 @@ final class AppModel {
 
     /// Shows one Hidden app in the menu bar for `duration`, then re-applies the list.
     func showForAMoment(_ bundle: String, for duration: Duration) async {
-        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: running(), me: me)
+        let current = AllowList.bundles(mode: state.mode, rules: state.rules, running: env.running(), me: me)
         guard let list = AllowList.adding(bundle, to: current) else { return }
         status = await hider.apply(list)
         onChange?()
@@ -347,7 +334,7 @@ final class AppModel {
     /// Registers every saved shortcut (at launch).
     func registerShortcuts() {
         for action in HotKeys.Action.allCases {
-            if !registerShortcut(shortcut(for: action), action) {
+            if !env.registerShortcut(shortcut(for: action), action) {
                 shortcutErrors[action] = "Unable to use this shortcut. Try another."
             }
         }
@@ -368,9 +355,9 @@ final class AppModel {
             }
         }
         let old = self.shortcut(for: action)
-        guard registerShortcut(shortcut, action) else {
+        guard env.registerShortcut(shortcut, action) else {
             shortcutErrors[action] = "Unable to use this shortcut. Try another."
-            _ = registerShortcut(old, action)
+            _ = env.registerShortcut(old, action)
             return
         }
         if action == .toggleHidden { state.toggleShortcut = shortcut } else { state.barShortcut = shortcut }
@@ -419,14 +406,14 @@ final class AppModel {
         guard Store.isOverridden else { return }
         state.rules = [:]
         apps = []
-        scan = { [] }
+        env.scan = { [] }
     }
 
     /// Sample apps for snapshots and the self-test (APP_SEED=1).
     func useSampleApps(_ icons: [MenuBarIcon], rules: [AppRule]) {
         for rule in rules { state.rules[rule.bundleID] = rule }
-        scan = { icons }
-        running = { Set(icons.compactMap(\.bundleID)) }
+        env.scan = { icons }
+        env.running = { Set(icons.compactMap(\.bundleID)) }
     }
 
     /// Changes the saved state and writes it, for features in other files (profiles).
@@ -438,7 +425,7 @@ final class AppModel {
     /// Writes the state. Apps whose section changed since the last save get
     /// this moment as their change time, which Sync sections with iCloud compares.
     private func save() {
-        let stamp = now()
+        let stamp = env.now()
         for bundle in SectionSync.changedBundles(from: savedRules, to: state.rules) { state.sectionStamps[bundle] = stamp }
         savedRules = state.rules
         do { try state.save(to: storeURL) } catch { log.error("unable to save \(self.storeURL.path): \(error)") }

@@ -48,7 +48,7 @@ extension SelfTest {
         var text = "CPU 10%"
         var clock = Date(timeIntervalSince1970: 1_000)
         model.changes.texts = { _ in [text] }
-        model.now = { clock }
+        model.env.now = { clock }
         model.changes.revealFor = .milliseconds(300)
         await model.changes.check()
         check("S-024 the first look only sets a baseline", fake.lastActivated?.contains("com.example.stats") == false)

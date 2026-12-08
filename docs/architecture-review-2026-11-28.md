@@ -52,7 +52,7 @@ Signal: three layers in one file (AppKit panel, key routing, SwiftUI view). Sear
 Proposal: `CubbyBar/CubbyBar.swift` (controller and placement), `CubbyBar/BarPanel.swift` (`BarPanel`, `BarKey`, `BarSelection`), `CubbyBar/CubbyBarView.swift` (`CubbyBarView`, `BarIcon`).
 Benefits: view changes stop touching the panel's key code. Snapshots `cubby-bar-*` prove it.
 
-## The model's dependencies in one struct  [Speculative]
+## The model's dependencies in one struct  [Speculative, done 2026-12-08]
 
 Files: Sources/Cubby/Models.swift (11 injectable closures)
 Signal: test hooks spread through the app target. They work, but a new seam means another scattered `@ObservationIgnored var`.
@@ -93,3 +93,5 @@ Cubby bar split (2026-11-28): `Sources/Cubby/CubbyBar/` now holds `CubbyBar.swif
 - 51 unit tests and the grid lint pass.
 
 One remaining card: the model's dependencies in one struct (Speculative).
+
+Model dependencies (2026-12-08): `AppEnvironment.swift` holds AppModel's seven system dependencies (`scan`, `running`, `isMenuBarBusy`, `iconPositions`, `pressIcon`, `registerShortcut`, `now`), with a `.live` adapter. AppModel takes it in `init(env:)` and reads `env.…`. The self-test sets fields on `model.env`. The callbacks (`onChange`, `onSaved`, `onHoverSettingChange`) stay on AppModel, since they're outputs rather than dependencies. Feature types keep their own seams. Proof: the self-test output is identical (106 checks, same order), and 51 unit tests pass. Every card in this review is now done.

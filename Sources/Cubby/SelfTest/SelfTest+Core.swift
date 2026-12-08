@@ -7,7 +7,7 @@ extension SelfTest {
         let me = model.me
         var running = Set(SeedData.icons.compactMap(\.bundleID)).union([me, "com.example.unseen"])
         model.useSampleApps(SeedData.icons, rules: SeedData.rules)
-        model.running = { running }
+        model.env.running = { running }
         await model.refresh()
 
         // S-001
@@ -56,7 +56,7 @@ extension SelfTest {
         model.setNewAppsGoTo(.hidden)
         running.insert("com.example.newcomer")
         let withNewcomer = SeedData.icons + [MenuBarIcon(bundleID: "com.example.newcomer", appName: "Newcomer", pid: 200)]
-        model.scan = { withNewcomer }
+        model.env.scan = { withNewcomer }
         await model.apply()
         check("S-008 a just-launched app stays visible until placed", fake.lastActivated?.contains("com.example.newcomer") == true)
         await model.refresh()
@@ -94,13 +94,13 @@ extension SelfTest {
         // S-012
         model.hideAgainUnit = .milliseconds(20)
         model.setHideAgainAfter(5)
-        model.isMenuBarBusy = { false }
+        model.env.isMenuBarBusy = { false }
         await model.toggle()
         check("S-012 a click shows Hidden apps", model.mode == .showing)
         try? await Task.sleep(for: .milliseconds(250))
         check("S-012 they hide again after the delay", model.mode == .hiding)
         var busy = true
-        model.isMenuBarBusy = { busy }
+        model.env.isMenuBarBusy = { busy }
         await model.toggle()
         try? await Task.sleep(for: .milliseconds(300))
         check("S-012 the delay starts over while the menu bar is busy", model.mode == .showing)
@@ -132,7 +132,7 @@ extension SelfTest {
         // Launch with apps still showing from last time: Hide again after runs.
         model.hideAgainUnit = .milliseconds(20)
         model.setHideAgainAfter(5)
-        model.isMenuBarBusy = { false }
+        model.env.isMenuBarBusy = { false }
         model.resumeHideAgain()
         try? await Task.sleep(for: .milliseconds(250))
         check("S-009 apps showing at launch leave after Hide again after", model.mode == .hiding)
@@ -148,17 +148,17 @@ extension SelfTest {
         }
         model.hideAgainUnit = .seconds(60)
         await model.setMode(.showing)
-        model.scan = { layout(["com.example.weather": 700, "com.example.stats": 300]) }
+        model.env.scan = { layout(["com.example.weather": 700, "com.example.stats": 300]) }
         await model.setMode(.hiding)
         check("S-029 the first look only records sides", model.state.section(of: "com.example.stats") == .hidden
               && model.state.sides["com.example.stats"] == .left)
         await model.setMode(.showing)
-        model.scan = { layout(["com.example.weather": 700, "com.example.stats": 800]) }
+        model.env.scan = { layout(["com.example.weather": 700, "com.example.stats": 800]) }
         await model.setMode(.hiding)
         check("S-029 dragging right of the chevron makes an app Shown", model.state.section(of: "com.example.stats") == .shown)
         check("S-029 and it stays out of the hide list", fake.lastActivated?.contains("com.example.stats") == true)
         await model.setMode(.showing)
-        model.scan = { layout(["com.example.weather": 100, "com.example.stats": 800]) }
+        model.env.scan = { layout(["com.example.weather": 100, "com.example.stats": 800]) }
         await model.setMode(.hiding)
         check("S-029 dragging left of the chevron makes an app Hidden", model.state.section(of: "com.example.weather") == .hidden)
         if let weather = model.apps.first(where: { $0.bundleID == "com.example.weather" }) {

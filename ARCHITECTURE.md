@@ -36,10 +36,9 @@ Settings that never touch hiding live in their own small models (`SpacingSetting
 | Seam | Production | Test |
 | --- | --- | --- |
 | `VisibilityBackend` | `NativeVisibility` (shim) | `FakeVisibility` |
-| `AppModel.scan`, `running` | `MenuBarScanner` (AX), NSWorkspace | sample apps (`SeedData`) |
-| `AppModel.pressIcon`, `iconPositions`, `ChangeWatch.texts` | `MenuBarScanner` | closures in `SelfTest` |
+| `AppModel.env` (`AppEnvironment`): `scan`, `running`, `isMenuBarBusy`, `iconPositions`, `pressIcon`, `registerShortcut`, `now` | `AppEnvironment.live`: `MenuBarScanner` (AX), NSWorkspace, `MenuBarActivity`, `HotKeys` (Carbon), the clock | the self-test sets single fields on `model.env` (sample apps from `SeedData`, fake presses, a fixed clock) |
+| `ChangeWatch.texts` | `MenuBarScanner` | closure in `SelfTest` |
 | `ICloudSync.read`, `write`, `signedIn` | NSUbiquitousKeyValueStore | an in-memory store in `SelfTest` |
-| `AppModel.registerShortcut` | `HotKeys` (Carbon) | closure |
 | `SpacingSettings.write`, `relaunch` | `SpacingDefaults`, `AppRelauncher` | closures |
 | `LoginSettings.setItem` | `LoginItem` (SMAppService) | closure |
 

@@ -169,7 +169,7 @@ final class CubbyBar {
         Task {
             var index = 0
             if app.iconCount > 1 {
-                let icons = await model.iconPositions(bundle)
+                let icons = await model.env.iconPositions(bundle)
                 guard let chosen = await chooseIcon(icons.map(\.label), for: app) else { return }
                 index = chosen
             }
