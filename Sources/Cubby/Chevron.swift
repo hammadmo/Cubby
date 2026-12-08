@@ -78,13 +78,12 @@ final class Chevron: NSObject, NSMenuDelegate {
         }
         guard model.hasAccess else { openPermission(); return }
         let showAll = event.modifierFlags.contains(.option)
-        // In bar mode a click opens the bar, unless apps are showing in the
-        // menu bar (hover, the mic, Option-click): then it hides them again.
-        if model.chevronOpensBar && !showAll && model.mode == .hiding {
-            toggleBar?()
-            return
+        // Showing decides: in bar mode a click opens the bar while apps are
+        // hidden, and hides them while they're showing.
+        Task {
+            let plan = await model.handle(.click(optionKey: showAll, opensBar: model.chevronOpensBar))
+            if plan.openBar { toggleBar?() }
         }
-        Task { await model.toggle(showAll: showAll) }
     }
 
     private func showMenu() {
