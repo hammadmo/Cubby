@@ -497,10 +497,75 @@ UX:
 - Result 2026-11-28: on this Mac, sync turns on with no error and publishes the sections. A change reaching a second Mac within a minute is still unchecked; it needs another Mac on the same Apple Account.
 Status: done
 
+## M8 Automate
+
+After 1.3. Shortcuts automations (time of day, Wi-Fi, a display, battery, an app opening) become Cubby's triggers, so Cubby doesn't need its own trigger editor. One probe settles the last open question about the private API. Stories other stories depend on come first.
+
+### S-038 Probe 8: open a hidden app's menu without showing its icon
+As the developer, I find out whether `MenuBarItemClientSession.triggerActionForItemID…` in MenuBarClientCore lets Cubby open another app's menu while that app stays hidden.
+Screens: none (probe)
+Research: docs/research/menu-bar-hiding.md, probe 8 in "Later". Probe 7 suggests the item APIs belong to the menu bar's host.
+Acceptance:
+- [manual] A probe in `probes/` calls the API for a hidden app's item on 27.2.1 and records pass or fail, with the error, under "Probe 8 result" in the research file.
+- [manual] On pass, a new story for the Cubby bar follows ("Open a menu without the icon flashing"). On fail, the Later line moves to Dropped with the reason.
+Status: todo
+
+### S-039 Show or hide hidden apps from Shortcuts
+As the user, I add "Show Hidden Apps", "Hide Hidden Apps" or "Show or Hide Hidden Apps" from Cubby to a shortcut or a Shortcuts automation, and Cubby does it as if I had clicked the chevron.
+Screens: settings-general
+Acceptance:
+- [unit] A new `ShowReason.automation` follows the click rules in `Showing`: "Hide again after" starts on show, and a second toggle hides.
+- [self] Each intent's `perform()` gives the same mode and timer as the matching chevron click.
+- [manual] `build.sh` puts the three actions in Metadata.appintents, and the Shortcuts app lists them under Cubby.
+- [manual] A Shortcuts automation (say, "when Zoom opens") shows the hidden apps, and they hide again after the delay.
+- [snap] Settings › General has a "Shortcuts" row naming the actions, with an "Open Shortcuts" button.
+Status: todo
+
+### S-040 Switch profiles from Shortcuts
+As the user, I add "Set Cubby Profile" to a shortcut and pick one of my profiles. A Shortcuts automation (at 9:00, on my office Wi-Fi, when a display connects) then switches Cubby's sections for me.
+Screens: settings-profiles
+Depends: S-039
+Acceptance:
+- [self] The intent switches to the chosen profile, the same as choosing it in the chevron menu. A deleted profile returns a clear error, not a crash.
+- [manual] The profile picker in Shortcuts lists this Mac's profiles, using the `ProfileEntity` the Focus Filter already has.
+- [manual] A time-of-day automation switches the profile while Cubby is running.
+- [snap] Settings › Profiles names Shortcuts next to "Switch with a Focus", as another way to switch.
+Status: todo
+
+### S-041 Open the Cubby bar from Shortcuts
+As the user, I run "Open Cubby Bar" from a shortcut, the Shortcuts menu, or Spotlight, and the Cubby bar opens under the chevron.
+Screens: cubby-bar
+Depends: S-039
+Acceptance:
+- [self] The intent opens the bar, and running it again closes it, like the bar shortcut (S-021).
+- [manual] Spotlight finds "Open Cubby Bar" (an App Shortcut phrase) without any setup.
+Status: todo
+
+### S-042 Control Cubby with a link
+As the user, I open `cubby://show`, `cubby://hide`, `cubby://toggle`, `cubby://bar` or `cubby://profile/<name>` from Raycast, Alfred, a script or the terminal (`open cubby://hide`), and Cubby does it.
+Screens: none (no UI)
+Depends: S-039, S-040, S-041
+Acceptance:
+- [unit] Parsing a link gives an action or nil. An unknown action, an empty profile name and extra paths are rejected, and the profile name is matched without case.
+- [self] Each link calls the same code path as its Shortcuts action.
+- [manual] `open cubby://toggle` in Terminal shows and hides the hidden apps. Info.plist has `CFBundleURLTypes` with the `cubby` scheme, and `tools/check-app.sh` checks it.
+Status: todo
+
+### S-043 Show hidden apps by scrolling on the menu bar
+As the user, I scroll up or down with the pointer on an empty part of the menu bar to show or hide the hidden apps, as in Ice.
+Screens: settings-general
+Depends: S-039
+Acceptance:
+- [unit] A new `ShowEvent.scrolled(up:enabled:)` shows on scroll up and hides on scroll down. One gesture counts once, however many events it sends.
+- [manual] Measured before it ships (docs/PERFORMANCE.md): CPU while scrolling a long page in Safari stays under 0.2%. The fix log forbids global mouseMoved monitors, and a global scroll monitor gets every scroll on the Mac. If it costs more, the story is dropped and the reason recorded.
+- [manual] Scrolling outside the menu bar does nothing, and scrolling on another app's icon doesn't trigger it.
+- [snap] Settings › General has "Show when scrolling on the menu bar" (off by default) next to "Show when hovering".
+Status: todo
+
 ## Later
-- Open a hidden app's menu without showing its icon: `MenuBarItemClientSession.triggerActionForItemID…` exists in MenuBarClientCore (found 2026-11-27). Probe 8 would settle it, but probe 7 suggests the item APIs are reserved for the menu bar's host.
 - Replace macOS 27's own "Show Hidden Menu Bar Items" button: S-031 covers reaching out-of-sight icons. Revisit if both buttons together prove confusing.
-- macOS 26 engine (spacer + window list): this Mac runs 27, so it can't be built or tested here.
+- macOS 26 engine (spacer + window list): this Mac runs 27, so it can't be built or tested here. CI's runners don't help either, because hiding needs a real menu bar.
+- Triggers built into Cubby (Wi-Fi, battery, time, displays): Shortcuts automations cover them through S-039 and S-040. Revisit only if those automations miss a trigger people ask for.
 
 ## Dropped
 - Per-icon hiding (S-032, S-033): probe 7 on 27.2.1. The allow-list takes whole apps, MBMenuBarItemManager refuses Cubby (noConnection, even for its own icon), and other apps' item IDs aren't visible
