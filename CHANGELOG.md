@@ -2,6 +2,14 @@
 
 All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
 
+## 1.3 (2026-12-08)
+
+More dependable showing and hiding, and a stricter release check.
+
+- **A call ending hides only what the call showed.** If you Option-click to show every app during a call or while the camera is on, your apps now stay showing when the call ends. Before, the end of the call hid them.
+- Every way to show hidden apps (a click, Option-click, the shortcut, hover, the microphone or camera, and launching) now follows the same rules for when the apps go away again, so none of them can leave apps stuck showing.
+- Behind the scenes, every build and every release goes through one checker for the version, the updater settings, Sparkle, the signature, and notarization. It checks the published download again before Homebrew gets the new version.
+
 ## 1.2 (2026-12-08)
 
 The first update that Cubby 1.1.1 installs by itself.
