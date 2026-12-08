@@ -58,3 +58,6 @@ Considered, not recommended:
 
 ## Result (2026-12-08)
 - **CI job** (`.github/workflows/ci.yml`, two commits): on `xcode-27` with Xcode 27.2, every push and pull request runs `swift test`, `tools/test-appcast.sh`, `./build.sh` (ad hoc signed) and `tools/check-app.sh`. The first run passed in about 2 minutes: macOS 27.0.1, 70 tests, the golden feed, and CHECK-APP PASS. The README has a CI badge.
+
+## Re-check (2026-12-08, after the CI job)
+Nothing in `Sources/`, `Tests/` or `Package.swift` changed since this review. The commits since then only added CI, documented it, and limited it to code changes. The fix log still has 5 entries, and all 3 CI runs passed. The verdict stands: **the code is fine**, with no Strong card. The next check-in belongs before the next feature, or after a new fix-log entry.
