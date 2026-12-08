@@ -57,11 +57,8 @@ grep -q "<key>SUPublicEDKey</key><string>$public_key</string>" "$plist" \
   || die "$plist has no SUPublicEDKey matching your Keychain's key ($public_key)"
 grep -q "<key>SUFeedURL</key><string>https://github.com/$repo/releases/latest/download/appcast.xml</string>" "$plist" \
   || die "$plist has no SUFeedURL for $repo"
-notes=$(awk -v v="$version" '
-  $0 ~ "^## " v "([ (]|$)" { on = 1; next }
-  on && /^## / { exit }
-  on { print }' CHANGELOG.md | sed -e '/./,$!d')
-[[ -n "$notes" ]] || die "CHANGELOG.md has no \"## $version\" section; write the release notes first"
+notes=$(swift tools/appcast.swift notes --changelog CHANGELOG.md --version "$version" 2>/dev/null) \
+  || die "CHANGELOG.md has no \"## $version\" section; write the release notes first"
 if ! $dry; then
   gh auth status >/dev/null 2>&1 || die "gh isn't signed in"
   xcrun notarytool history --keychain-profile "${NOTARY_PROFILE:-cubby-notary}" >/dev/null 2>&1 \
@@ -90,13 +87,13 @@ else
   xcrun stapler validate "$app" >/dev/null || die "the notarization ticket isn't stapled"
   spctl --assess --type execute "$app" 2>/dev/null || die "Gatekeeper rejects the build"
 fi
-built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
-[[ "$built" == "$version" ]] || die "the installed app says $built, not $version"
-for key in SUFeedURL SUPublicEDKey; do
-  /usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" >/dev/null 2>&1 \
-    || die "the built app has no $key; its updater wouldn't start"
-done
-[[ -d "$app/Contents/Frameworks/Sparkle.framework" ]] || die "the built app has no Sparkle.framework"
+# The same checks build.sh runs, plus the version and (for real releases)
+# the stapled ticket and Gatekeeper.
+if $dry; then
+  tools/check-app.sh "$app" --version "$version" || die "the built app fails tools/check-app.sh"
+else
+  tools/check-app.sh "$app" --version "$version" --notarized || die "the built app fails tools/check-app.sh"
+fi
 
 step "Testing"
 swift test --scratch-path ~/Library/Developer/Cubby/test-build 2>&1 | grep -E "Test run with" | tail -1
@@ -119,44 +116,9 @@ echo "    sha256 $sha"
 build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Contents/Info.plist")
 signature=$("$sparkle_bin/sign_update" "$zip") || die "sign_update failed"
 [[ "$signature" == *'sparkle:edSignature="'* ]] || die "sign_update gave no signature"
-notes_html=$(print -r -- "$notes" | python3 -c '
-import html, re, sys
-out, in_list = [], False
-for line in sys.stdin.read().splitlines():
-    text = html.escape(line.strip())
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
-    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
-    if line.startswith("- "):
-        if not in_list: out.append("<ul>"); in_list = True
-        out.append("<li>" + text[2:] + "</li>")
-    else:
-        if in_list: out.append("</ul>"); in_list = False
-        if text: out.append("<p>" + text + "</p>")
-if in_list: out.append("</ul>")
-print("\n".join(out))')
 appcast="$out/appcast.xml"
-cat > "$appcast" <<XML
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
-  <channel>
-    <title>Cubby</title>
-    <link>https://github.com/$repo</link>
-    <description>Cubby updates</description>
-    <item>
-      <title>Cubby $version</title>
-      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
-      <sparkle:version>$build</sparkle:version>
-      <sparkle:shortVersionString>$version</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[
-$notes_html
-      ]]></description>
-      <enclosure url="https://github.com/$repo/releases/download/v$version/Cubby.zip" $signature type="application/octet-stream"/>
-    </item>
-  </channel>
-</rss>
-XML
-xmllint --noout "$appcast" || die "appcast.xml isn't valid XML"
+swift tools/appcast.swift feed --changelog CHANGELOG.md --version "$version" --build "$build" \
+  --signature "$signature" --repo "$repo" --out "$appcast" || die "couldn't write appcast.xml"
 step "Wrote $appcast (build $build, signed)"
 
 if $dry; then
@@ -182,6 +144,13 @@ step "Publishing the GitHub release"
 gh release create "v$version" "$zip" "$appcast" --repo "$repo" --title "Cubby $version" --notes "$notes" --verify-tag
 downloaded=$(curl -sL "https://github.com/$repo/releases/download/v$version/Cubby.zip" | shasum -a 256 | awk '{print $1}')
 [[ "$downloaded" == "$sha" ]] || die "the uploaded zip's sha256 doesn't match; check the release before updating the tap"
+# Check what people actually download, not just what was built.
+check_dir=$(mktemp -d)
+curl -sL "https://github.com/$repo/releases/download/v$version/Cubby.zip" -o "$check_dir/Cubby.zip"
+ditto -x -k "$check_dir/Cubby.zip" "$check_dir"
+tools/check-app.sh "$check_dir/Cubby.app" --version "$version" --notarized \
+  || die "the published zip fails tools/check-app.sh; check the release before updating the tap"
+rm -rf "$check_dir"
 feed=$(curl -sL "https://github.com/$repo/releases/latest/download/appcast.xml")
 [[ "$feed" == *"<sparkle:shortVersionString>$version</sparkle:shortVersionString>"* ]] \
   || die "the live appcast doesn't offer $version yet; check the release"

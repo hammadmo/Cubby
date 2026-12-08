@@ -102,6 +102,9 @@ else
   codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 fi
 echo "installed $app (signed: ${identity})"
+# The same checks tools/release.sh runs (version, updater keys, Sparkle,
+# signing). Only the failures print here; run tools/check-app.sh for all of them.
+check=$("$here/tools/check-app.sh" "$app") || { grep -E "^FAIL|^CHECK-APP" <<< "$check"; echo "build failed: the app fails tools/check-app.sh"; exit 1; }
 
 # Notarize: Apple scans the app and issues a ticket, which is stapled to the
 # app so Gatekeeper accepts it on any Mac, even offline.
@@ -119,6 +122,8 @@ if [[ " $* " == *" --notarize "* ]]; then
   xcrun stapler staple "$app"
   spctl --assess --type execute -vv "$app" 2>&1 | grep -E "accepted|rejected|source="
   rm -f "$zip"
+  check=$("$here/tools/check-app.sh" "$app" --notarized) || { grep -E "^FAIL|^CHECK-APP" <<< "$check"; echo "notarize failed: the app fails tools/check-app.sh --notarized"; exit 1; }
+  echo "checked: stapled, Gatekeeper accepts it as Notarized Developer ID"
 fi
 
 if [[ " $* " == *" --open "* ]]; then

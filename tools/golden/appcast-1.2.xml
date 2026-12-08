@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Cubby</title>
+    <link>https://github.com/hammadmo/Cubby</link>
+    <description>Cubby updates</description>
+    <item>
+      <title>Cubby 1.2</title>
+      <pubDate>Tue, 08 Dec 2026 01:50:35 +0000</pubDate>
+      <sparkle:version>202612080349</sparkle:version>
+      <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<p>The first update that Cubby 1.1.1 installs by itself.</p>
+<ul>
+<li><b>Cubby works the same as in 1.1.1.</b> If you have 1.1.1, choose <b>Check for Updates…</b> in the chevron menu (or wait for the automatic check) to get this version without downloading anything.</li>
+<li>Behind the scenes, every release now leaves a local copy of the zip and the install guide, and checks that the updater settings are in the app before publishing.</li>
+</ul>
+      ]]></description>
+      <enclosure url="https://github.com/hammadmo/Cubby/releases/download/v1.2/Cubby.zip" sparkle:edSignature="rV6q4iQJO25rGOHULdcDdaAt3Fnw9hcc5kKMlf07rHDo9Hzh9XDpuK+lZEFNzbR2Sm2Iu5HtYSqi1RtZKxUGDw==" length="3439851" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>

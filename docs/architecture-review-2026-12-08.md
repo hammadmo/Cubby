@@ -79,7 +79,7 @@ Proposal: rewrite the Layout and Build sections to match ARCHITECTURE.md:
 Proof: nothing to run. Every path and name it mentions exists (grep).
 Plan: one commit.
 
-## One release checker for build, release, and CI  [Worth exploring]
+## One release checker for build, release, and CI  [Worth exploring, done 2026-12-08]
 
 Files: tools/release.sh (211 lines), build.sh
 Signal:
@@ -127,3 +127,9 @@ Considered, not recommended:
   - 70 unit tests pass.
   - A manual pass on this Mac covered the bar, hover, click-to-hide and Option-click.
 - **One deliberate change:** if the user Option-clicks to show everything during a call, the call ending no longer hides their apps. Before, it did, which went against "a capture ending hides only what capture showed".
+- **One release checker** (one commit):
+  - `tools/check-app.sh <app> [--version X] [--notarized]` checks the bundle id, version and 12-digit build, minimum macOS, LSUIElement, SUFeedURL and SUPublicEDKey against `Info.plist.in`, Sparkle.framework and its rpath, the Focus Filter metadata, the icon, the deep strict signature, and for Developer ID builds the hardened runtime, timestamp, profile and iCloud entitlement. `--notarized` adds the stapled ticket and Gatekeeper.
+  - `build.sh` runs it after every build (and with `--notarized` after `--notarize`) and fails the build on any FAIL. `release.sh` runs it on the build and again on the zip downloaded from the published release, before touching the Homebrew tap.
+  - `tools/appcast.swift` replaces the awk notes, the inline Python and the heredoc XML. `tools/test-appcast.sh` rebuilds the published 1.2 feed byte for byte from `tools/golden/appcast-1.2.xml`.
+  - Proof: the released 1.2 app passes (with `--notarized`); the released 1.1 app fails on SUFeedURL and SUPublicEDKey; a build with SUFeedURL removed from `Info.plist.in` stops `build.sh`; the `notes` output matches the published 1.0.1, 1.1.1 and 1.2 release notes; a `release.sh --dry-run` passes.
+  - Not done: the CI job. Notarizing needs this Mac's keys, and hosted runners may not have the macOS 27 SDK yet; when one exists it runs `build.sh`, `swift test` and `tools/test-appcast.sh`.

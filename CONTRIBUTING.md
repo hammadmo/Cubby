@@ -44,4 +44,4 @@ By contributing, you agree that your contributions are licensed under the [GPL-3
 
 ## Releases (maintainer)
 
-`tools/release.sh <version>` publishes a release from master: version, notarized build, tests, zip, tag, GitHub release, and the Homebrew cask. Release notes come from the matching section in [CHANGELOG.md](CHANGELOG.md). Run it with `--dry-run` first.
+`tools/release.sh <version>` publishes a release from master: version, notarized build, tests, zip, tag, GitHub release, and the Homebrew cask. Release notes come from the matching section in [CHANGELOG.md](CHANGELOG.md). Run it with `--dry-run` first. It checks the app with `tools/check-app.sh` before and after publishing; if you change `tools/appcast.swift`, run `tools/test-appcast.sh`.
