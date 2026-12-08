@@ -58,6 +58,11 @@ public struct Showing: Sendable, Equatable {
 
     public init() {}
 
+    /// Apps were hidden some other way (a direct mode change): no reason any more.
+    public mutating func forget() {
+        reason = nil
+    }
+
     public mutating func handle(_ event: ShowEvent, mode: BarMode, hideAgainAfter: Int) -> ShowingPlan {
         let timer: HideAgainTimer = hideAgainAfter > 0 ? .start : .stop
         switch event {

@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeys.shared.onPress = { [weak self] action in
             guard let self else { return }
             switch action {
-            case .toggleHidden: Task { await self.model.toggle() }
+            case .toggleHidden: Task { await self.model.handle(.shortcut) }
             case .openBar: self.bar?.show(selectFirst: true)
             }
         }
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.hasAccess {
             Task {
                 await model.refresh()
-                model.resumeHideAgain()
+                await model.resumeHideAgain()
             }
         } else {
             MenuBarScanner.registerForAccess()

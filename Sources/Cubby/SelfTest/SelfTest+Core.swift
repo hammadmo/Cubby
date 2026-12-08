@@ -133,7 +133,7 @@ extension SelfTest {
         model.hideAgainUnit = .milliseconds(20)
         model.setHideAgainAfter(5)
         model.env.isMenuBarBusy = { false }
-        model.resumeHideAgain()
+        await model.resumeHideAgain()
         try? await Task.sleep(for: .milliseconds(250))
         check("S-009 apps showing at launch leave after Hide again after", model.mode == .hiding)
         model.setHideAgainAfter(10)

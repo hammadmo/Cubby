@@ -43,8 +43,8 @@ final class AppModel {
     /// One "second" of Hide again after; the self-test shortens it.
     @ObservationIgnored var hideAgainUnit: Duration = .seconds(1)
     @ObservationIgnored private var hideAgainTask: Task<Void, Never>?
-    /// Apps are showing because a microphone or camera turned on.
-    @ObservationIgnored private var shownByCapture = false
+    /// Why hidden apps are showing, and every rule for bringing them back down (CubbyKit).
+    @ObservationIgnored private var showing = Showing()
     /// The rules as last saved, to find which sections changed (iCloud change times).
     @ObservationIgnored private var savedRules: [String: AppRule] = [:]
     /// Told after every save, so Sync sections with iCloud can publish.
@@ -84,15 +84,32 @@ final class AppModel {
 
     // MARK: Chevron
 
-    /// A click: hide when showing, show when hiding. Option-click shows everything.
-    /// Showing starts the Hide again after timer.
+    /// Something that shows or hides hidden apps: `Showing` decides, this carries
+    /// it out. Returns the plan, so the chevron knows when to open the Cubby bar.
+    @discardableResult
+    func handle(_ event: ShowEvent) async -> ShowingPlan {
+        let plan = showing.handle(event, mode: state.mode, hideAgainAfter: state.hideAgainAfter)
+        if plan != .nothing {
+            log.notice("showing: \(String(describing: event), privacy: .public) -> \(String(describing: plan), privacy: .public)")
+        }
+        if let mode = plan.mode { await setMode(mode) }
+        switch plan.timer {
+        case .start: scheduleHideAgain()
+        case .stop: hideAgainTask?.cancel()
+        case .keep: break
+        }
+        return plan
+    }
+
+    /// A click without the Cubby bar: hide when showing, show when hiding.
+    /// Option-click shows everything.
     func toggle(showAll: Bool = false) async {
-        await setMode(showAll ? .showingAll : (state.mode == .hiding ? .showing : .hiding))
-        scheduleHideAgain()
+        await handle(.click(optionKey: showAll, opensBar: false))
     }
 
     func setMode(_ mode: BarMode) async {
         if mode == .hiding {
+            showing.forget()
             hideAgainTask?.cancel()
             // Positions are only true while icons are showing: read drags first.
             if state.mode != .hiding { await readDrags() }
@@ -146,7 +163,7 @@ final class AppModel {
                 if Task.isCancelled { return }
             } while self?.waitingBecauseBusy() == true
             guard let self, self.state.mode != .hiding else { return }
-            await self.setMode(.hiding)
+            await self.handle(.hideAgainExpired)
         }
     }
 
@@ -166,27 +183,20 @@ final class AppModel {
     /// A microphone or camera turned on: show every app once so macOS's capsule
     /// naming the app appears. Hiding again afterwards stays hidden.
     func captureStarted() async {
-        guard state.showAllOnCapture, state.mode != .showingAll else { return }
-        guard case .holding = status else { return }
-        hideAgainTask?.cancel()
-        log.notice("capture started: showing all apps")
-        shownByCapture = true
-        await setMode(.showingAll)
+        var somethingHidden = false
+        if case .holding = status { somethingHidden = true }
+        await handle(.captureStarted(enabled: state.showAllOnCapture, somethingHidden: somethingHidden))
     }
 
     /// The microphone and camera are off again: hide what capture showed.
     func captureEnded() async {
-        guard shownByCapture else { return }
-        shownByCapture = false
-        guard state.mode == .showingAll else { return }
-        log.notice("capture ended: hiding again")
-        await setMode(.hiding)
+        await handle(.captureEnded)
     }
 
     /// At launch, apps may still be showing from last time; let them leave
     /// after Hide again after instead of staying until a click.
-    func resumeHideAgain() {
-        if state.mode != .hiding { scheduleHideAgain() }
+    func resumeHideAgain() async {
+        await handle(.launched)
     }
 
     /// Re-applies the allow-list for the current mode, rules, and running apps.
