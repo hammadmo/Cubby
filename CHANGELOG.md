@@ -2,6 +2,13 @@
 
 All notable changes to Cubby. Versions follow the build shown at the bottom of Settings › General.
 
+## 1.2 (2026-12-08)
+
+The first update that Cubby 1.1.1 installs by itself.
+
+- **Cubby works the same as in 1.1.1.** If you have 1.1.1, choose **Check for Updates…** in the chevron menu (or wait for the automatic check) to get this version without downloading anything.
+- Behind the scenes, every release now leaves a local copy of the zip and the install guide, and checks that the updater settings are in the app before publishing.
+
 ## 1.1.1 (2026-11-30)
 
 Fixes automatic updates, which didn't start in 1.1.
