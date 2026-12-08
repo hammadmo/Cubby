@@ -13,7 +13,7 @@ Survey:
   Entries 1 and 4 are the **same area**: getting into and out of "showing".
 - **Structure:** unchanged since the last review, plus `AppEnvironment` (one seam for AppModel's system dependencies) and Sparkle (`Updater`). No duplicated private types, and every seam has a production and a test adapter.
 
-## When apps leave the menu bar again, as one pure rule  [Strong]
+## When apps leave the menu bar again, as one pure rule  [Strong, done 2026-12-08]
 
 Files: Sources/Cubby/Models.swift (`toggle`, `setMode`, `scheduleHideAgain`, `captureStarted`, `captureEnded`, `resumeHideAgain`, `shownByCapture`), Sources/Cubby/HoverReveal.swift (`shownByHover`), Sources/Cubby/Chevron.swift (`clicked`: bar or hide), Sources/Cubby/App.swift (launch)
 Signal:
@@ -60,7 +60,7 @@ Plan:
 2. Move AppModel's `toggle`, capture, and launch paths onto it.
 3. Move HoverReveal and the chevron's click onto it, then delete `shownByHover` and `shownByCapture`.
 
-## CLAUDE.md describes the template, not Cubby  [Strong, small]
+## CLAUDE.md describes the template, not Cubby  [Strong, small, done 2026-12-08]
 
 Files: CLAUDE.md
 Signal: the instructions agents read first are wrong in four places:
@@ -113,3 +113,17 @@ Considered, not recommended:
 - **Splitting `AppModel` further** (460 lines). What's left is the hiding core: mode, rules, the allow-list, opening apps. The "showing" card takes out about 40 more lines. Splitting the rest would only move code around.
 - **A protocol for Sparkle's updater:** `Updater` is already a thin, optional wrapper, and Sparkle has its own test UI.
 - **Moving the release step to GitHub Actions:** notarizing needs the Developer ID key and the notary profile on this Mac. It's possible later, with secrets.
+
+## Result (2026-12-08)
+- **CLAUDE.md** (one commit): it describes the menu bar app, the JSON store, the real folders and snapshot pages, the private-framework shim, and where the hiding research is.
+- **Showing** (three commits):
+  1. `Showing` with 19 unit tests.
+  2. AppModel's paths and the hotkey moved onto it.
+  3. Hover and the chevron click moved onto it.
+
+  `shownByHover` and `shownByCapture` are gone.
+- **Proof:**
+  - The self-test output was identical to the baseline after every step: 106 checks, three runs after the last step.
+  - 70 unit tests pass.
+  - A manual pass on this Mac covered the bar, hover, click-to-hide and Option-click.
+- **One deliberate change:** if the user Option-clicks to show everything during a call, the call ending no longer hides their apps. Before, it did, which went against "a capture ending hides only what capture showed".
