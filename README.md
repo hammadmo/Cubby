@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/hammadmo/Cubby/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/hammadmo/Cubby?label=download"></a>
+  <a href="https://github.com/hammadmo/Cubby/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hammadmo/Cubby/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="macOS 27 or later" src="https://img.shields.io/badge/macOS-27%2B-blue">
   <img alt="Notarized by Apple" src="https://img.shields.io/badge/notarized-Developer%20ID-success">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-lightgrey"></a>

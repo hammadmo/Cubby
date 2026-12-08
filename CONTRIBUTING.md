@@ -21,7 +21,7 @@ tools/snap.sh         # light and dark screenshots of every window in /tmp/Cubby
 tools/grid-lint.sh    # spacing on the 4 pt grid
 ```
 
-Cubby has to run from `/Applications`, because macOS ignores its allow-list anywhere else. `build.sh` installs it there. A build signed with a new certificate needs Accessibility again: remove Cubby in System Settings › Privacy & Security › Accessibility, then add it back.
+Cubby has to run from `/Applications`, because macOS ignores its allow-list anywhere else. `build.sh` installs it there. Every push and pull request runs the unit tests, `tools/test-appcast.sh`, and `./build.sh` with `tools/check-app.sh` on GitHub's macOS 27 runner (`.github/workflows/ci.yml`). Run `tools/selftest.sh` yourself, because it needs Accessibility. A build signed with a new certificate needs Accessibility again: remove Cubby in System Settings › Privacy & Security › Accessibility, then add it back.
 
 ## How the code is organized
 

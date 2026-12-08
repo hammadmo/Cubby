@@ -20,7 +20,7 @@ Signal: AppModel is 470 lines, over the 400-line type signal.
 Problem: there are six small setters, each one "set a field, save, maybe tell someone". Adding a setting means adding another one.
 Why speculative: each setter is 3–5 lines and has its own side effect: the timer, the hover watcher, iCloud. A generic `set(\.keyPath, value)` would hide those side effects, and it would save about 20 lines. Deletion test: delete the setters and their side effects spread into the Settings views, so they earn their place.
 
-## A CI job for every push  [Worth exploring]
+## A CI job for every push  [Worth exploring, done 2026-12-08]
 
 Files: .github/workflows/ (new), build.sh, tools/check-app.sh, tools/test-appcast.sh
 Signal: release tooling is now testable without this Mac's keys (`swift test`, `tools/test-appcast.sh`, and `check-app.sh` on an ad hoc build), but nothing runs it on a pull request.
@@ -55,3 +55,6 @@ Considered, not recommended:
 - **Splitting `AppModel`:** what's left is the hiding core plus thin setters. Splitting it would move code without making any of it testable that isn't already.
 - **Moving `openApp` into its own type:** it's 28 lines that sequence the hider, the scanner and AX presses. Its rules (where an icon goes, the notch) are already in CubbyKit.
 - **Rewriting `release.sh` in Swift:** after 1.3 it's 180 lines of steps that call `check-app.sh` and `appcast.swift`. The parts that hold logic have already moved out and have tests.
+
+## Result (2026-12-08)
+- **CI job** (`.github/workflows/ci.yml`, two commits): on `xcode-27` with Xcode 27.2, every push and pull request runs `swift test`, `tools/test-appcast.sh`, `./build.sh` (ad hoc signed) and `tools/check-app.sh`. The first run passed in about 2 minutes: macOS 27.0.1, 70 tests, the golden feed, and CHECK-APP PASS. The README has a CI badge.
