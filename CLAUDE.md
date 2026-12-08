@@ -40,7 +40,7 @@ See `ARCHITECTURE.md` for the full map. In short:
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp. In those runs Cubby never touches the real menu bar, login items, or icon spacing.
 - Never test against the real state file, `~/Library/Application Support/Cubby/Cubby.json`.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Cubby-shots/*-layout.json`. Both print PASS.
-- CI (`.github/workflows/ci.yml`, runner `xcode-27`) runs the unit tests, `tools/test-appcast.sh`, and `./build.sh` plus `tools/check-app.sh` (ad hoc signed) on every push and pull request. It doesn't run the self-test or snapshots, and it doesn't notarize.
+- CI (`.github/workflows/ci.yml`, runner `xcode-27`) runs the unit tests, `tools/test-appcast.sh`, and `./build.sh` plus `tools/check-app.sh` (ad hoc signed) on pushes and pull requests that change code, the build, or the release tools (docs-only changes don't start a run; `paths` in the workflow). It doesn't run the self-test or snapshots, and it doesn't notarize.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 - `./build.sh` replaces the installed app. If the user was on a notarized release, put it back afterwards (`release/Cubby.zip`).
 

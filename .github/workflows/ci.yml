@@ -5,10 +5,31 @@
 # so it runs locally only (tools/selftest.sh).
 name: CI
 
+# Only when something that goes into the app or the release changes: docs,
+# README and issue templates don't start a run. Run it by hand from the
+# Actions tab (workflow_dispatch) whenever you want.
 on:
   push:
     branches: [master]
+    paths: &code
+      - "Sources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - "Info.plist.in"
+      - "Cubby.entitlements"
+      - "Icon/**"
+      - "Resources/**"
+      - "build.sh"
+      - "tools/check-app.sh"
+      - "tools/appcast.swift"
+      - "tools/test-appcast.sh"
+      - "tools/golden/**"
+      - "tools/make_icon.sh"
+      - "CHANGELOG.md"
+      - ".github/workflows/ci.yml"
   pull_request:
+    paths: *code
   workflow_dispatch:
 
 permissions:
@@ -23,7 +44,8 @@ jobs:
     name: Build and test
     # macOS 27 with Xcode 27: the same Xcode Cubby is released with.
     runs-on: xcode-27
-    timeout-minutes: 30
+    # A normal run takes about 2 minutes; stop a stuck one early.
+    timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
